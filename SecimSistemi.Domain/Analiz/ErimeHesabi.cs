@@ -78,7 +78,7 @@ public static class ErimeHesabi
     public const decimal KaleDilimi = 0.20m;
 
     /// <summary>Kapsamı farklı seçim satırının uyarısı (K46).</summary>
-    public const string KapsamUyarisi = "kapsam farklı: köyler dahil değil";
+    public const string KapsamUyarisi = "2009'da köyler belediye sınırı dışındaydı, bu seçimde oy kullanmadı; köylerin oyları büyükşehir başkanı serisinde";
 
     /// <summary>
     /// Serinin kapsamının hangi seriyle karşılaştırılacağı: belediye meclisi ve belediye başkanı, büyükşehir başkanıyla.

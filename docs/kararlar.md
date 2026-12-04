@@ -487,7 +487,7 @@ Projede alınan kararlar ve gerekçeleri. Yeni karar en alta, ilgili bölüme ek
   ilçe belediyesine oy vermedi). Çayırova ve Darıca'da köy yok. 2014'te köyler mahalle oldu (6360 sayılı Kanun); 2014 ve
   sonrasında üç dosyanın birimleri aynı. Belde satırı yok. En uç örnek Kandıra: 2009 meclis 35 sandık, büyükşehir 163.
 - **Karar (kullanıcı):** 2009 dosyasında köy olmayıp büyükşehir dosyasında köy olan ilçe ve oy türlerinde ilçe ve il düzeyi
-  erimenin tabanı 2014'tür. 2009 değerleri tablolarda görünür, ama gri ve "kapsam farklı: köyler dahil değil" uyarısıyla;
+  erimenin tabanı 2014'tür. 2009 değerleri tablolarda görünür, ama gri ve "2009'da köyler belediye sınırı dışındaydı, bu seçimde oy kullanmadı; köylerin oyları büyükşehir başkanı serisinde" uyarısıyla;
   tabanla karşılaştırılmaz (puan, korunma, beklenen, kayıp boş). Büyükşehir başkanı serisi 2009'da da ilçenin tamamını
   kapsadığı için orada 2009 tabanı geçerli kalır. Mahalle düzeyinde mevcut kurallar yeterli; köy→mahalle eşlemesi sunumdan
   sonraya bırakıldı (2009 köy kimliklerinin hiçbiri 2014'te aynı değil; 245 köyün 233'ü adıyla eşleşiyor).

@@ -105,7 +105,7 @@ internal static class RaporKomutlari
         ])).ToList();
         Tablo.Yaz(sutunlar, satirlar, sagaYasli: Enumerable.Range(1, 8).ToHashSet());
         if (farkli)
-            Console.WriteLine($"* {ErimeHesabi.KapsamUyarisi}; bu serilerde taban " +
+            Console.WriteLine($"* {ErimeHesabi.KapsamUyarisi}. Bu serilerde taban " +
                               $"{ilce.Values.First(l => l.Any(s => s.KapsamFarkli))[0].TabanYili} (docs/kararlar.md K46).");
     }
 
