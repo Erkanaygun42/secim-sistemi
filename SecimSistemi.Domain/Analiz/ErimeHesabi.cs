@@ -77,7 +77,10 @@ public static class ErimeHesabi
     public const int TabanYili = 2009;
     public const decimal KaleDilimi = 0.20m;
 
-    /// <summary>Kapsamı farklı seçim satırının uyarısı (K46).</summary>
+    /// <summary>Kapsamı farklı seçim hücresindeki kısa uyarı (K46); tam metin ipucunda ve notlarda.</summary>
+    public const string KapsamKisaUyarisi = "köyler oy kullanmadı";
+
+    /// <summary>Kapsamı farklı seçim satırının uyarısının tam metni (K46).</summary>
     public const string KapsamUyarisi = "2009'da köyler belediye sınırı dışındaydı, bu seçimde oy kullanmadı; köylerin oyları büyükşehir başkanı serisinde";
 
     /// <summary>

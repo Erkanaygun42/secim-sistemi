@@ -143,7 +143,7 @@ public static partial class RaporBelgeleri
         new("#", HucreTuru.Kod), new(Soz.Ilce), new(Soz.MahalleSayisi, HucreTuru.Kod), new(Soz.SonYil, HucreTuru.Kod),
         new(Soz.ToplamOy, HucreTuru.Tamsayi), new(Soz.DspOyu, HucreTuru.Tamsayi), new(Soz.DspOrani, HucreTuru.Oran),
         tabanFarkli ? new("Taban DSP %", HucreTuru.Oran, Soz.TabanOraniIlce) : new(Soz.TabanOraniIlce, HucreTuru.Oran),
-        .. tabanFarkli ? (Sutun[])[new("Taban yılı", HucreTuru.Kod), new($"2009 % ({ErimeHesabi.KapsamUyarisi})", HucreTuru.Oran)] : [],
+        .. tabanFarkli ? (Sutun[])[new("Taban yılı", HucreTuru.Kod), new($"2009 % (⚠ {ErimeHesabi.KapsamKisaUyarisi})", HucreTuru.Oran)] : [],
         new(tabanFarkli ? "Puan (tabana göre)" : $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", HucreTuru.Puan, Soz.PuanTabana),
         new(Soz.Korunma, HucreTuru.Katsayi), new("Beklenen oy", HucreTuru.Tamsayi, Soz.Beklenen), new("Kayıp oy", HucreTuru.Tamsayi, Soz.Kayip),
         new(Soz.SupheliMahalle, HucreTuru.Kod),
