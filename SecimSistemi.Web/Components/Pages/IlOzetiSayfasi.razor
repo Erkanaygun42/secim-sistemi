@@ -45,9 +45,14 @@ else
     {
         <MudText Class="mb-3">
             Yüklü ilçelerin toplamı · @t.Yil · @Metinler.Ad(_sonuc.OyTuru): DSP @Metinler.Oy(t.DspOyu) oy (%@Metinler.Oran(t.Oran));
-            @ErimeHesabi.TabanYili'da %@Metinler.Oran(_sonuc.ToplamTaban?.Oran), puan farkı @Metinler.Puan(t.PuanFarki),
+            @(_sonuc.ToplamTaban is { } tt && tt.Yil != ErimeHesabi.TabanYili ? $"{tt.Yil} tabanında" : $"{ErimeHesabi.TabanYili}'da") %@Metinler.Oran(_sonuc.ToplamTaban?.Oran), puan farkı @Metinler.Puan(t.PuanFarki),
             kayıp @Metinler.Oy(t.KayipOy) oy.
         </MudText>
+    }
+
+    @if (_sonuc.KapsamNotu is { } kapsamNotu)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">@kapsamNotu</MudAlert>
     }
 
     <GrafikKutusu Grafik="RaporGrafikleri.IlKayip(_sonuc)" />
@@ -62,8 +67,8 @@ else
                 <SutunBasligi Tanim="SutunSozlugu.ToplamOy" Sag="true" />
                 <SutunBasligi Tanim="SutunSozlugu.DspOyu" Sag="true" />
                 @Baslik(IlSiraAlani.DspOrani, SutunSozlugu.DspOrani, null, true)
-                <SutunBasligi Tanim="SutunSozlugu.TabanOraniIlce" Sag="true" />
-                @Baslik(IlSiraAlani.Puan, SutunSozlugu.PuanTabana, $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", true)
+                <SutunBasligi Baslik="@(_sonuc.TabanFarkliVar ? "Taban DSP %" : null)" Tanim="SutunSozlugu.TabanOraniIlce" Sag="true" />
+                @Baslik(IlSiraAlani.Puan, SutunSozlugu.PuanTabana, _sonuc.TabanFarkliVar ? "Puan (tabana göre)" : $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", true)
                 @Baslik(IlSiraAlani.Korunma, SutunSozlugu.Korunma, null, true)
                 <SutunBasligi Baslik="Beklenen oy" Tanim="SutunSozlugu.Beklenen" Sag="true" />
                 @Baslik(IlSiraAlani.Kayip, SutunSozlugu.Kayip, "Kayıp oy", true)
@@ -81,7 +86,7 @@ else
                     <td class="sayi">@Metinler.Oy(x.Son?.ToplamOy)</td>
                     <td class="sayi">@Metinler.Oy(x.Son?.DspOyu)</td>
                     <td class="sayi">@Metinler.Oran(x.Oran)</td>
-                    <td class="sayi">@Metinler.Oran(x.Taban?.Oran)</td>
+                    <td class="sayi">@TabanHucresi(x.Taban, x.KapsamFarkli2009, false)</td>
                     <td class="sayi">@Metinler.Puan(x.Puan)</td>
                     <td class="sayi">@Metinler.Katsayi(x.Korunma)</td>
                     <td class="sayi">@Metinler.Oy(x.Son?.BeklenenOy)</td>
@@ -101,7 +106,7 @@ else
                     <td class="sayi"><b>@Metinler.Oy(ts.ToplamOy)</b></td>
                     <td class="sayi"><b>@Metinler.Oy(ts.DspOyu)</b></td>
                     <td class="sayi"><b>@Metinler.Oran(ts.Oran)</b></td>
-                    <td class="sayi"><b>@Metinler.Oran(_sonuc.ToplamTaban?.Oran)</b></td>
+                    <td class="sayi">@TabanHucresi(_sonuc.ToplamTaban, _sonuc.ToplamKapsamFarkli2009, true)</td>
                     <td class="sayi"><b>@Metinler.Puan(ts.PuanFarki)</b></td>
                     <td class="sayi"><b>@Metinler.Katsayi(ts.KorunmaOrani)</b></td>
                     <td class="sayi"><b>@Metinler.Oy(ts.BeklenenOy)</b></td>
@@ -129,6 +134,27 @@ else
     private void Git(IlOzetiSorgusu s) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(s.Parametreler()));
     private void IlDegisti(string il) => Git(_sonuc!.Sorgu with { Il = il });
     private void OyTuruDegisti(string kod) => Git(_sonuc!.Sorgu with { OyTuru = kod });
+
+    /// <summary>Taban oranı; taban 2009 değilse yılı, 2009'un kapsamı farklıysa altında gri 2009 değeri (K46).</summary>
+    private static RenderFragment TabanHucresi(IlceErimeSatiri? taban, IlceErimeSatiri? kapsam2009, bool kalin) => __builder =>
+    {
+        if (kalin)
+        {
+            <b>@Metinler.Oran(taban?.Oran)</b>
+        }
+        else
+        {
+            @Metinler.Oran(taban?.Oran)
+        }
+        if (taban is not null && taban.Yil != ErimeHesabi.TabanYili)
+        {
+            <span class="soluk"> (@taban.Yil)</span>
+        }
+        if (kapsam2009 is not null)
+        {
+            <span class="kapsam-farkli" title="@ErimeHesabi.KapsamUyarisi">2009: %@Metinler.Oran(kapsam2009.Oran) ⚠ @ErimeHesabi.KapsamUyarisi</span>
+        }
+    };
 
     /// <summary>Sıralanabilir başlık: ilk tıklamada sayılar büyükten küçüğe, ad A'dan Z'ye; ikinci tıklama yönü çevirir.</summary>
     private RenderFragment Baslik(IlSiraAlani alan, SutunTanimi tanim, string? metin, bool sag) => __builder =>

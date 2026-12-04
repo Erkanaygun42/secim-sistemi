@@ -57,9 +57,16 @@ public static class HucreMetni
 
 /// <summary>Bir satırın değerleri; boş değer (null) "—" olarak yazılır.</summary>
 /// <param name="DonemDisi">Karşılaştırılabilir dönemin dışında kalan hücrelerin sütun sıraları: boş ve gri yazılır.</param>
-public sealed record RaporSatiri(IReadOnlyList<object?> Degerler, SatirTuru Tur = SatirTuru.Normal, IReadOnlySet<int>? DonemDisi = null)
+/// <param name="Soluk">Değeri gösterilen ama karşılaştırmaya girmeyen hücrelerin sütun sıraları: gri yazıyla yazılır
+///   (örnek: kapsamı farklı 2009, K46).</param>
+public sealed record RaporSatiri(IReadOnlyList<object?> Degerler, SatirTuru Tur = SatirTuru.Normal, IReadOnlySet<int>? DonemDisi = null,
+    IReadOnlySet<int>? Soluk = null)
 {
     public bool DonemDisiMi(int sutun) => DonemDisi?.Contains(sutun) == true;
+    public bool SolukMu(int sutun) => Soluk?.Contains(sutun) == true;
+
+    /// <summary>Bütün hücreleri soluk satır için sütun sıraları.</summary>
+    public static IReadOnlySet<int> Hepsi(int sutunSayisi) => Enumerable.Range(0, sutunSayisi).ToHashSet();
 }
 
 /// <summary>Raporun bir tablosu: Excel'de ayrı bir sayfa, PDF'te bir bölüm.</summary>

@@ -90,4 +90,7 @@ Referanslar: Data → Domain; Importer → Data; Web → Data; Tests → Domain,
 - Sunum (6 Aralık 2026, K43): Esenyurt + Şişli, Adalar, Bakırköy. Kod hazır: indirme denetimi, il özeti (`/il`), harita
   (`/harita`, internetsiz). Dosyalar gelince: `dosya-denetle`, `yukle-hepsi`, başlık sınıflandırma, `harita-sinirlari`.
   Resmî meclis sayıları ("Seçilen Belediye Meclisi Üyeleri Listesi") okuyucusu dosya gelince yazılacak.
+- Kocaeli (2026-12-04, `kocaeli` dalı, main'e birleştirilmedi): sunum Kocaeli üzerinden. 12 ilçe tanımlı ve yüklü
+  (`data/raw/kocaeli`, 144 dosya). 2009 belediye seçimlerine köyler katılmadığı için belediye meclisi ve başkanında ilçe/il
+  erimesinin tabanı 2014, 2009 gri gösterilir (K46). Köy→mahalle eşlemesi sunumdan sonra.
 - Erteleniyor: potansiyel skoru, sandık koordinatları, ikna/mobilizasyon etiketi (K37).

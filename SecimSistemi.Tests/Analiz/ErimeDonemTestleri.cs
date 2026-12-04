@@ -65,4 +65,76 @@ public class ErimeDonemTestleri
         Assert.Null(son.KayipOy);
         Assert.Equal(300, son.ToplamOy);
     }
+
+    // ---------- K46: kapsamı farklı yıl (Kocaeli 2009: köyler belediye seçimine katılmadı) ----------
+
+    private static KarneDegeri B(int kod, int yil, long toplam, long? dsp) =>
+        new(kod, $"B{kod}", yil, OyTuru.BuyuksehirBaskani, toplam, dsp, dsp is not null);
+
+    [Fact]
+    public void KapsamFarkliYillar_KarsilastirmaSerisindeFazlaBirimOlanYil()
+    {
+        // 2009: meclis yalnızca 1 (mahalle), büyükşehir 1 ve 2 (köy). 2014: ikisi de 1 ve 2.
+        KarneDegeri[] meclis = [K(1, 2009, 100, 5), K(1, 2014, 100, 4), K(2, 2014, 100, 1)];
+        KarneDegeri[] bs = [B(1, 2009, 100, 5), B(2, 2009, 50, 1), B(1, 2014, 100, 4), B(2, 2014, 100, 1)];
+
+        Assert.Equal([2009], ErimeHesabi.KapsamFarkliYillar(meclis, bs));
+    }
+
+    [Fact]
+    public void KapsamFarkliYillar_AyniBirimlerdeBos_EsenyurtGibi()
+    {
+        KarneDegeri[] meclis = [K(1, 2009, 100, 5), K(2, 2009, 100, 5), K(1, 2024, 100, 4)];
+        KarneDegeri[] bs = [B(1, 2009, 100, 5), B(2, 2009, 100, 5), B(1, 2024, 100, 4)];
+
+        Assert.Empty(ErimeHesabi.KapsamFarkliYillar(meclis, bs));
+    }
+
+    [Fact]
+    public void KapsamKarsilastirmasi_YalnizcaBelediyeSerileri()
+    {
+        Assert.Equal(OyTuru.BuyuksehirBaskani, ErimeHesabi.KapsamKarsilastirmasi(OyTuru.BelediyeMeclisi));
+        Assert.Equal(OyTuru.BuyuksehirBaskani, ErimeHesabi.KapsamKarsilastirmasi(OyTuru.BelediyeBaskani));
+        Assert.Null(ErimeHesabi.KapsamKarsilastirmasi(OyTuru.BuyuksehirBaskani)); // büyükşehirde 2009 tabanı geçerli
+    }
+
+    [Fact]
+    public void IlceErimesi_2009KapsamiFarkliysaTaban2014_2009GorunurAmaKarsilastirilmaz()
+    {
+        KarneDegeri[] d =
+        [
+            K(1, 2009, 100, 10),                        // %10, yalnızca belediye sınırı
+            K(1, 2014, 100, 3), K(2, 2014, 100, 1),     // %2
+            K(1, 2024, 200, 2), K(2, 2024, 200, 2),     // %1
+        ];
+
+        var satirlar = ErimeHesabi.IlceErimesi(d, OyTuru.BelediyeMeclisi, new HashSet<int> { 2009 });
+
+        Assert.All(satirlar, s => Assert.Equal(2014, s.TabanYili));
+        var s09 = satirlar[0];
+        Assert.True(s09.KapsamFarkli);
+        Assert.Equal(10m, s09.Oran);                    // değer görünür
+        Assert.Null(s09.PuanFarki);                     // ama tabanla karşılaştırılmaz
+        Assert.Null(s09.KorunmaOrani);
+        Assert.Null(s09.KayipOy);
+        var s14 = satirlar[1];
+        Assert.False(s14.KapsamFarkli);
+        Assert.True(s14.TabanMi);
+        Assert.Equal((0m, 1m), (s14.PuanFarki!.Value, s14.KorunmaOrani!.Value));
+        var s24 = satirlar[2];                          // %1, tabana (%2) göre: −1 puan, korunma 0,5, beklenen 8, kayıp 4
+        Assert.Equal((-1m, 0.5m, 8m, 4m), (s24.PuanFarki!.Value, s24.KorunmaOrani!.Value, s24.BeklenenOy!.Value, s24.KayipOy!.Value));
+    }
+
+    [Fact]
+    public void IlceErimesi_KapsamVerilmezseEskisiGibi2009Tabani()
+    {
+        KarneDegeri[] d = [K(1, 2009, 100, 10), K(1, 2014, 100, 2)];
+
+        var kapsamsiz = ErimeHesabi.IlceErimesi(d, OyTuru.BelediyeMeclisi);
+        var bosKapsam = ErimeHesabi.IlceErimesi(d, OyTuru.BelediyeMeclisi, new HashSet<int>());
+
+        Assert.Equal(kapsamsiz, bosKapsam);
+        Assert.All(kapsamsiz, s => Assert.Equal((2009, false), (s.TabanYili, s.KapsamFarkli)));
+        Assert.Equal(-8m, kapsamsiz[1].PuanFarki);
+    }
 }

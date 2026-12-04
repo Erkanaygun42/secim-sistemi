@@ -26,9 +26,22 @@ public sealed class ErimeRaporuServisi(SecimDbContext db)
         return ErimeHesabi.Hesapla(degerler, oyTuru, ErimeHesabi.Kaleler(degerler, kaleAdaylari), tabanYillari);
     }
 
-    /// <summary>İlçenin tamamı için 2009'dan bugüne erime (bir seri).</summary>
-    public async Task<IReadOnlyList<IlceErimeSatiri>> IlceErimesiAsync(int ilceId, OyTuru oyTuru, CancellationToken ct = default) =>
-        ErimeHesabi.IlceErimesi(await KarneAsync(ilceId, oyTuru, oyTuru, ct), oyTuru);
+    /// <summary>
+    /// İlçenin tamamı için 2009'dan bugüne erime (bir seri). Belediye meclisi ve belediye başkanında kapsam büyükşehir
+    /// başkanıyla karşılaştırılır; kapsamı farklı yıl taban olmaz (K46).
+    /// </summary>
+    public async Task<IReadOnlyList<IlceErimeSatiri>> IlceErimesiAsync(int ilceId, OyTuru oyTuru, CancellationToken ct = default)
+    {
+        var karsilastirma = ErimeHesabi.KapsamKarsilastirmasi(oyTuru);
+        var degerler = await KarneAsync(ilceId, oyTuru, karsilastirma ?? oyTuru, ct);
+        return ErimeHesabi.IlceErimesi(degerler, oyTuru, KapsamFarkliYillar(degerler, oyTuru));
+    }
+
+    /// <summary>Okunmuş değerlerde (seri ve karşılaştırma serisi birlikte) serinin kapsamı farklı yılları.</summary>
+    public static IReadOnlySet<int> KapsamFarkliYillar(IReadOnlyCollection<KarneDegeri> degerler, OyTuru oyTuru) =>
+        ErimeHesabi.KapsamKarsilastirmasi(oyTuru) is { } k
+            ? ErimeHesabi.KapsamFarkliYillar(degerler.Where(d => d.OyTuru == oyTuru), degerler.Where(d => d.OyTuru == k))
+            : new HashSet<int>();
 
     private async Task<List<KarneDegeri>> KarneAsync(int ilceId, OyTuru oyTuru, OyTuru ikinciOyTuru, CancellationToken ct) =>
         await db.MahalleKarnesi.AsNoTracking()

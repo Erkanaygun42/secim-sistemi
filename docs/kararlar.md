@@ -480,3 +480,27 @@ Projede alınan kararlar ve gerekçeleri. Yeni karar en alta, ilgili bölüme ek
   taralıdır; bugünkü karşılaştırılabilir dönemi seçilen yıldan sonra başlayan mahalle (sınırı sonradan değişti) gri ve
   "dönem dışı"dır, renk sınıflarına girmez; sayfada uyarı vardır. Esenyurt 2009: 20 mahallenin 6'sı renkli, 14'ü dönem dışı.
 
+
+### K46. Kocaeli: 2009 belediye seçimlerinin kapsamı farklı; ilçe ve il erimesinde taban 2014 (2026-12-04)
+- **Durum (inceleme, 2026-12-04):** Kocaeli'nin 12 ilçesinde 2009 belediye meclisi ve belediye başkanı dosyaları yalnızca belediye
+  sınırındaki mahalleleri içerir; köyler (245 birim, 341 sandık) yalnızca büyükşehir başkanı dosyasındadır (köylüler 2009'da
+  ilçe belediyesine oy vermedi). Çayırova ve Darıca'da köy yok. 2014'te köyler mahalle oldu (6360 sayılı Kanun); 2014 ve
+  sonrasında üç dosyanın birimleri aynı. Belde satırı yok. En uç örnek Kandıra: 2009 meclis 35 sandık, büyükşehir 163.
+- **Karar (kullanıcı):** 2009 dosyasında köy olmayıp büyükşehir dosyasında köy olan ilçe ve oy türlerinde ilçe ve il düzeyi
+  erimenin tabanı 2014'tür. 2009 değerleri tablolarda görünür, ama gri ve "kapsam farklı: köyler dahil değil" uyarısıyla;
+  tabanla karşılaştırılmaz (puan, korunma, beklenen, kayıp boş). Büyükşehir başkanı serisi 2009'da da ilçenin tamamını
+  kapsadığı için orada 2009 tabanı geçerli kalır. Mahalle düzeyinde mevcut kurallar yeterli; köy→mahalle eşlemesi sunumdan
+  sonraya bırakıldı (2009 köy kimliklerinin hiçbiri 2014'te aynı değil; 245 köyün 233'ü adıyla eşleşiyor).
+- **Kural (veriden, ilçe adı yazılmadan):** `ErimeHesabi.KapsamFarkliYillar` bir yılda belediye meclisi ya da belediye başkanı
+  serisinde, aynı yılın büyükşehir başkanı serisinde olan bir birim yoksa o yılı "kapsamı farklı" sayar. Kapsamı farklı yıl
+  taban olamaz; taban 2009'dur, 2009 kapsamı farklıysa kapsamı tam ilk sonraki seçimdir. İl toplamında aynı kural bütün
+  ilçelerin birlikte değerlerine uygulanır (bir ilçede 2009 farklıysa toplamın tabanı da 2014). Esenyurt'ta üç dosyanın
+  birimleri aynı olduğu için hiçbir değer değişmedi (CLI raporu ve sayfalar önce/sonra karşılaştırıldı).
+- **Görünüm:** erime sayfasında gri satır ve "⚠ kapsam farklı" notu, seri adında "(taban 2014)", başlık "Puan (tabana göre)";
+  il özetinde taban hücresinde yıl ve altında gri 2009 değeri. PDF ve Excel'de değerler gri yazıyla (`RaporSatiri.Soluk`), il
+  özetinde "Taban yılı" ve "2009 % (kapsam farklı…)" sütunları; bunlar yalnızca kapsamı farklı satır varsa eklenir.
+- **Bilinen sonuçlar (mevcut kurallardan):** DSP'nin taban yılında pusulada olmadığı ilçede erime boş kalır (Kandıra: 2014'te
+  meclis ve başkan listesi yok). İl toplamı, bir ilçede bile DSP pusulada değilse o yıl boştur; 2024'te meclis listesi yalnızca
+  Derince, İzmit ve Kandıra'da olduğu için Kocaeli meclis toplamı 2024'te boş.
+- **Ad okuma (yan değişiklik):** Kocaeli 2009 büyükşehir dosyalarındaki 8 köyün adı eksiz ("CUMAKÖY", "AVCIKÖY"); Importer
+  "KÖY" ile biten adı da köy sayar (önce yalnızca " KÖY" ve " KÖYÜ"). Ekiz başka ad (örnek cezaevi) hâlâ yüklemeyi durdurur.

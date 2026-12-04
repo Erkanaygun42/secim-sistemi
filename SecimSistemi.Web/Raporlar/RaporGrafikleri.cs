@@ -55,10 +55,10 @@ public static class RaporGrafikleri
     {
         var cubuklar = o.Ilceler.Where(x => x.Kayip > 0).OrderByDescending(x => x.Kayip)
             .Select(x => new Cubuk(x.Ilce.Ad, x.Kayip!.Value,
-                $"{ErimeHesabi.TabanYili}: %{Metinler.Oran(x.Taban?.Oran)} → {x.Son?.Yil}: %{Metinler.Oran(x.Oran)}", x.SupheliMahalle > 0))
+                $"{x.Taban?.Yil ?? ErimeHesabi.TabanYili}: %{Metinler.Oran(x.Taban?.Oran)} → {x.Son?.Yil}: %{Metinler.Oran(x.Oran)}", x.SupheliMahalle > 0))
             .ToList();
         return cubuklar.Count == 0 ? null : new CubukGrafigi($"İlçelerin kayıp oyu · {Metinler.Ad(o.OyTuru)}",
-            $"Kayıp oy = DSP {ErimeHesabi.TabanYili} oranını koruyabilseydi alacağı oy − gerçek oy; ilçenin tamamı. ⚠: ilçede sınır şüphesi olan mahalle var.",
+            $"Kayıp oy = DSP {ErimeHesabi.TabanYili}{(o.TabanFarkliVar ? " (2009 kapsamı farklı ilçelerde 2014)" : "")} oranını koruyabilseydi alacağı oy − gerçek oy; ilçenin tamamı. ⚠: ilçede sınır şüphesi olan mahalle var.",
             "oy", cubuklar);
     }
 

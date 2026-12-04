@@ -137,35 +137,47 @@ public static partial class RaporBelgeleri
         "Toplam satırı yalnızca yüklü ilçelerin toplamıdır; il geneli değildir.",
     ];
 
-    public static Sutun[] IlSutunlari() =>
+    /// <param name="tabanFarkli">2009 kapsamı farklı satır varsa (K46) taban yılı ve gri 2009 sütunları eklenir.</param>
+    public static Sutun[] IlSutunlari(bool tabanFarkli = false) =>
     [
         new("#", HucreTuru.Kod), new(Soz.Ilce), new(Soz.MahalleSayisi, HucreTuru.Kod), new(Soz.SonYil, HucreTuru.Kod),
         new(Soz.ToplamOy, HucreTuru.Tamsayi), new(Soz.DspOyu, HucreTuru.Tamsayi), new(Soz.DspOrani, HucreTuru.Oran),
-        new(Soz.TabanOraniIlce, HucreTuru.Oran), new($"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", HucreTuru.Puan, Soz.PuanTabana),
+        tabanFarkli ? new("Taban DSP %", HucreTuru.Oran, Soz.TabanOraniIlce) : new(Soz.TabanOraniIlce, HucreTuru.Oran),
+        .. tabanFarkli ? (Sutun[])[new("Taban yılı", HucreTuru.Kod), new($"2009 % ({ErimeHesabi.KapsamUyarisi})", HucreTuru.Oran)] : [],
+        new(tabanFarkli ? "Puan (tabana göre)" : $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", HucreTuru.Puan, Soz.PuanTabana),
         new(Soz.Korunma, HucreTuru.Katsayi), new("Beklenen oy", HucreTuru.Tamsayi, Soz.Beklenen), new("Kayıp oy", HucreTuru.Tamsayi, Soz.Kayip),
         new(Soz.SupheliMahalle, HucreTuru.Kod),
     ];
 
+    /// <summary>Taban sütunundan sonra eklenen sütunların değerleri (yalnızca tabanı farklı satır varsa).</summary>
+    private static object?[] TabanEkleri(bool tabanFarkli, IlceErimeSatiri? taban, IlceErimeSatiri? kapsamFarkli2009) =>
+        tabanFarkli ? [taban?.Yil, kapsamFarkli2009?.Oran] : [];
+
     public static RaporBelgesi IlOzeti(IlOzeti o, KaynakListesi kaynaklar, DateTime uretim)
     {
         var il = o.Il ?? throw new ArgumentException("İl yok.", nameof(o));
+        var tf = o.TabanFarkliVar;
+        IReadOnlySet<int>? soluk = tf ? new HashSet<int> { 9 } : null; // 2009 % sütunu gri yazılır
         var satirlar = o.Ilceler.Select((x, i) => new RaporSatiri(
         [
-            i + 1, x.Ilce.Ad, x.MahalleSayisi, x.Son?.Yil, x.Son?.ToplamOy, x.Son?.DspOyu, x.Oran, x.Taban?.Oran, x.Puan, x.Korunma,
+            i + 1, x.Ilce.Ad, x.MahalleSayisi, x.Son?.Yil, x.Son?.ToplamOy, x.Son?.DspOyu, x.Oran, x.Taban?.Oran,
+            .. TabanEkleri(tf, x.Taban, x.KapsamFarkli2009), x.Puan, x.Korunma,
             x.Son?.BeklenenOy, x.Kayip, x.SupheliMahalle,
-        ], x.SupheliMahalle > 0 ? SatirTuru.Uyari : SatirTuru.Normal)).ToList();
+        ], x.SupheliMahalle > 0 ? SatirTuru.Uyari : SatirTuru.Normal, Soluk: soluk)).ToList();
         satirlar.Add(new RaporSatiri(
         [
             null, "Yüklü ilçelerin toplamı", o.Ilceler.Sum(x => x.MahalleSayisi), o.ToplamSon?.Yil, o.ToplamSon?.ToplamOy, o.ToplamSon?.DspOyu,
-            o.ToplamSon?.Oran, o.ToplamTaban?.Oran, o.ToplamSon?.PuanFarki, o.ToplamSon?.KorunmaOrani, o.ToplamSon?.BeklenenOy,
+            o.ToplamSon?.Oran, o.ToplamTaban?.Oran, .. TabanEkleri(tf, o.ToplamTaban, o.ToplamKapsamFarkli2009),
+            o.ToplamSon?.PuanFarki, o.ToplamSon?.KorunmaOrani, o.ToplamSon?.BeklenenOy,
             o.ToplamSon?.KayipOy, o.Ilceler.Sum(x => x.SupheliMahalle),
-        ], SatirTuru.Toplam));
+        ], SatirTuru.Toplam, Soluk: soluk));
 
         var grafikler = new List<Grafik>();
         if (RaporGrafikleri.IlKayip(o) is { } kg) grafikler.Add(kg);
         var tablo = new TabloBolumu($"{il} · {Metinler.Ad(o.OyTuru)} · ilçeler", "İlçeler",
-            "Satırdaki şüpheli mahalle sayısı sıfırdan büyükse satır sarıdır.", IlSutunlari(), satirlar, [], grafikler);
+            "Satırdaki şüpheli mahalle sayısı sıfırdan büyükse satır sarıdır.", IlSutunlari(tf), satirlar,
+            o.KapsamNotu is { } kn ? [$"⚠ {kn}"] : [], grafikler);
         return new RaporBelgesi($"İl özeti · {il}", o.FiltreOzeti, kaynaklar, uretim, [tablo],
-            [.. IlNotlari, $"Veri kaynağı: {Metinler.VeriKaynagi}."], $"il_{il}_{Metinler.Kod(o.OyTuru)}", o.KapsamUyarisi);
+            [.. IlNotlari, .. o.KapsamNotu is { } n ? [n] : Array.Empty<string>(), $"Veri kaynağı: {Metinler.VeriKaynagi}."], $"il_{il}_{Metinler.Kod(o.OyTuru)}", o.KapsamUyarisi);
     }
 }

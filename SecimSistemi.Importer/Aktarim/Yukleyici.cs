@@ -179,7 +179,10 @@ public sealed class Yukleyici(SecimDbContext db, BaslikTanimlari tanimlar, strin
 
     private sealed record MahalleOkumasi(Dictionary<int, (string Ad, MahalleKoyTuru Tur)> Adlar, List<string> Uyarilar);
 
-    /// <summary>Muhtarlık Id → ad ve tür. Tür addan çıkarılır: "MAH." mahalle, "KÖYÜ" köy; ikisi de değilse durulur.</summary>
+    /// <summary>
+    /// Muhtarlık Id → ad ve tür. Tür addan çıkarılır: "MAH." mahalle, "KÖYÜ" köy; ikisi de değilse durulur.
+    /// Eksiz, "KÖY" ile biten ad da köydür (Kocaeli 2009 büyükşehir dosyaları: "CUMAKÖY", "AVCIKÖY"; köyün adı "-köy" ile bitiyor).
+    /// </summary>
     private static MahalleOkumasi MahalleBilgileri(YskSandikDosyasi dosya)
     {
         var adlar = new Dictionary<int, (string Ad, MahalleKoyTuru Tur)>();
@@ -197,7 +200,7 @@ public sealed class Yukleyici(SecimDbContext db, BaslikTanimlari tanimlar, strin
 
             MahalleKoyTuru? tur =
                 s.MuhtarlikAdi.EndsWith(" MAH.", StringComparison.Ordinal) || s.MuhtarlikAdi.EndsWith(" MAHALLESİ", StringComparison.Ordinal) ? MahalleKoyTuru.Mahalle :
-                s.MuhtarlikAdi.EndsWith(" KÖYÜ", StringComparison.Ordinal) || s.MuhtarlikAdi.EndsWith(" KÖY", StringComparison.Ordinal) ? MahalleKoyTuru.Koy :
+                s.MuhtarlikAdi.EndsWith(" KÖYÜ", StringComparison.Ordinal) || s.MuhtarlikAdi.EndsWith("KÖY", StringComparison.Ordinal) ? MahalleKoyTuru.Koy :
                 null;
             if (tur is null)
             {

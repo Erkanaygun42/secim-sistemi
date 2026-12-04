@@ -3,7 +3,12 @@
 Bu belge, sisteme yeni bir ilçenin (örnek: Şişli) nasıl ekleneceğini adım adım anlatır. Komutlar depo klasöründe
 (`C:\dev\secim-sistemi`) PowerShell'de çalıştırılır. Veritabanı silinmez; yükleme yalnızca ekler (aynı dosya iki kez yüklenmez).
 
-Şu an tanımlı ilçeler: Esenyurt, Şişli, Adalar, Bakırköy (İstanbul). Başka bir ilçe için önce [0. adım](#0-ilce-tanımlı-değilse).
+Şu an tanımlı ilçeler: Esenyurt, Şişli, Adalar, Bakırköy (İstanbul); Kocaeli'nin 12 ilçesi (Başiskele, Çayırova, Darıca, Derince,
+Dilovası, Gebze, Gölcük, İzmit, Kandıra, Karamürsel, Kartepe, Körfez). Başka bir ilçe için önce [0. adım](#0-ilce-tanımlı-değilse).
+
+Başka bir ilin dosyaları ayrı alt klasörde tutulabilir (Kocaeli: `data/raw/kocaeli`); komutlara o klasör verilir
+(`dosya-denetle data/raw/kocaeli`, `yukle-hepsi data/raw/kocaeli`). Komutlar alt klasörlere inmez. Denetimin kontrol listesi
+bütün tanımlı ilçeleri içerdiği için öteki ilin dosyaları "eksik" görünür; bu yalnızca uyarıdır.
 
 ## 1. Dosyaları indir ve koy
 
@@ -17,7 +22,8 @@ YSK Açık Veri Portalı (https://acikveri.ysk.gov.tr), her ilçe için 4 seçim
 4. Dosyayı şu adla `data/raw` klasörüne kaydedin:
 
    `{yıl}_yerel_{oy-türü}_{ilçe}.xlsx` — oy türü: `belediye-meclisi`, `belediye-baskani`, `buyuksehir-baskani`;
-   ilçe: küçük harf, Türkçe harfsiz (`sisli`, `adalar`, `bakirkoy`). Örnek: `2024_yerel_belediye-meclisi_sisli.xlsx`.
+   ilçe: küçük harf, Türkçe harfsiz (`sisli`, `adalar`, `bakirkoy`; "ı" da "i" olur: `darica`, `kandira`).
+   Örnek: `2024_yerel_belediye-meclisi_sisli.xlsx`.
 
 `data/` klasörü git'e girmez.
 

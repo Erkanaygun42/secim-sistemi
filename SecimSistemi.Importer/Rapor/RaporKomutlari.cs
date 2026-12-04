@@ -96,13 +96,17 @@ internal static class RaporKomutlari
 
     private static void IlceTablosu(Dictionary<OyTuru, IReadOnlyList<IlceErimeSatiri>> ilce)
     {
-        string[] sutunlar = ["Seri", "Yıl", "Toplam oy", "DSP oyu", "Oran %", "Puan (2009'a göre)", "Korunma", "Beklenen", "Kayıp"];
+        var farkli = ilce.Values.Any(l => l.Any(s => s.KapsamFarkli));
+        string[] sutunlar = ["Seri", "Yıl", "Toplam oy", "DSP oyu", "Oran %", farkli ? "Puan (tabana göre)" : "Puan (2009'a göre)", "Korunma", "Beklenen", "Kayıp"];
         var satirlar = ilce.SelectMany(kv => kv.Value.Select(s => (IReadOnlyList<string>)
         [
-            OyTuruAdlari.Ad(kv.Key), s.Yil.ToString(CultureInfo.InvariantCulture), Sayi(s.ToplamOy), Sayi(s.DspOyu), Sayi(s.Oran, "0.00"),
+            OyTuruAdlari.Ad(kv.Key), s.Yil.ToString(CultureInfo.InvariantCulture) + (s.KapsamFarkli ? "*" : ""), Sayi(s.ToplamOy), Sayi(s.DspOyu), Sayi(s.Oran, "0.00"),
             Sayi(s.PuanFarki, "+0.00;-0.00;0.00"), Sayi(s.KorunmaOrani, "0.00"), Sayi(s.BeklenenOy), Sayi(s.KayipOy),
         ])).ToList();
         Tablo.Yaz(sutunlar, satirlar, sagaYasli: Enumerable.Range(1, 8).ToHashSet());
+        if (farkli)
+            Console.WriteLine($"* {ErimeHesabi.KapsamUyarisi}; bu serilerde taban " +
+                              $"{ilce.Values.First(l => l.Any(s => s.KapsamFarkli))[0].TabanYili} (docs/kararlar.md K46).");
     }
 
     private static void ErimeTablosu(ErimeRaporu r, SinirAnaliziSonucu sinir)

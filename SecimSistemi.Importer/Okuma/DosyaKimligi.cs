@@ -12,6 +12,7 @@ public sealed record IlceTanimi(string DosyaAdi, string Kod, string Ad, IlTanimi
 public static class BolgeTanimlari
 {
     public static readonly IlTanimi Istanbul = new(34, "İSTANBUL");
+    public static readonly IlTanimi Kocaeli = new(41, "KOCAELİ");
 
     /// <summary>
     /// İlçe kodu şimdilik geçicidir: "plaka-AD". Resmî ilçe koduna geçiş ileride eşleme/migration ile yapılacak.
@@ -22,6 +23,18 @@ public static class BolgeTanimlari
         ["sisli"] = new("sisli", "34-ŞİŞLİ", "ŞİŞLİ", Istanbul),
         ["adalar"] = new("adalar", "34-ADALAR", "ADALAR", Istanbul),
         ["bakirkoy"] = new("bakirkoy", "34-BAKIRKÖY", "BAKIRKÖY", Istanbul),
+        ["basiskele"] = new("basiskele", "41-BAŞİSKELE", "BAŞİSKELE", Kocaeli),
+        ["cayirova"] = new("cayirova", "41-ÇAYIROVA", "ÇAYIROVA", Kocaeli),
+        ["darica"] = new("darica", "41-DARICA", "DARICA", Kocaeli),
+        ["derince"] = new("derince", "41-DERİNCE", "DERİNCE", Kocaeli),
+        ["dilovasi"] = new("dilovasi", "41-DİLOVASI", "DİLOVASI", Kocaeli),
+        ["gebze"] = new("gebze", "41-GEBZE", "GEBZE", Kocaeli),
+        ["golcuk"] = new("golcuk", "41-GÖLCÜK", "GÖLCÜK", Kocaeli),
+        ["izmit"] = new("izmit", "41-İZMİT", "İZMİT", Kocaeli),
+        ["kandira"] = new("kandira", "41-KANDIRA", "KANDIRA", Kocaeli),
+        ["karamursel"] = new("karamursel", "41-KARAMÜRSEL", "KARAMÜRSEL", Kocaeli),
+        ["kartepe"] = new("kartepe", "41-KARTEPE", "KARTEPE", Kocaeli),
+        ["korfez"] = new("korfez", "41-KÖRFEZ", "KÖRFEZ", Kocaeli),
     };
 }
 

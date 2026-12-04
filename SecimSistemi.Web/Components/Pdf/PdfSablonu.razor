@@ -34,6 +34,7 @@
         tr.grup td { background: #e9e9e9; font-weight: 600; }
         tr.toplam td { font-weight: 700; }
         table.veri td.donem-disi { background: #e6e6e6; }
+        table.veri td.soluk { color: #8a8a8a; }
         td.uyari-metni { font-size: 7pt; color: #6d4c00; max-width: 220px; }
         .okuma { border-collapse: collapse; width: 100%; }
         .okuma th, .okuma td { border-bottom: 0.5px solid #ddd; padding: 3px 6px 3px 0; vertical-align: top; text-align: left; }
@@ -105,7 +106,7 @@
                                 continue;
                             }
                             var deger = c < satir.Degerler.Count ? satir.Degerler[c] : null;
-                            <td class="@HucreSinifi(s)">@HucreMetni.Yaz(s.Tur, deger)</td>
+                            <td class="@(HucreSinifi(s) + (satir.SolukMu(c) ? " soluk" : ""))">@HucreMetni.Yaz(s.Tur, deger)</td>
                         }
                     </tr>
                 }

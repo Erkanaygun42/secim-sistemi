@@ -184,13 +184,17 @@ public static partial class RaporBelgeleri
         Sutun[] ilceSutunlari =
         [
             new(Soz.Seri), new(Soz.Yil, HucreTuru.Kod), new($"{Soz.ToplamOy.Ad}", HucreTuru.Tamsayi, Soz.ToplamOy), new(Soz.DspOyu, HucreTuru.Tamsayi),
-            new(Soz.DspOrani, HucreTuru.Oran), new($"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)", HucreTuru.Puan, Soz.PuanTabana),
+            new(Soz.DspOrani, HucreTuru.Oran), new(e.PuanBasligi, HucreTuru.Puan, Soz.PuanTabana),
             new(Soz.Korunma, HucreTuru.Katsayi), new("Beklenen oy", HucreTuru.Tamsayi, Soz.Beklenen), new("Kayıp oy", HucreTuru.Tamsayi, Soz.Kayip),
         ];
+        // Kapsamı farklı satır (K46): değerler gri yazılır; seri hücresi hariç.
+        var kapsamHucreleri = Enumerable.Range(1, ilceSutunlari.Length - 1).ToHashSet();
         var ilceSatirlari = e.IlceErimesi.OrderBy(kv => Metinler.SeriSirasi(kv.Key)).SelectMany(kv => kv.Value.Select(s => new RaporSatiri(
-            [Metinler.Ad(kv.Key), s.Yil, s.ToplamOy, s.DspOyu, s.Oran, s.PuanFarki, s.KorunmaOrani, s.BeklenenOy, s.KayipOy]))).ToList();
+            [e.SeriAdi(kv.Key), s.KapsamFarkli ? $"{s.Yil} ⚠" : s.Yil, s.ToplamOy, s.DspOyu, s.Oran, s.PuanFarki, s.KorunmaOrani, s.BeklenenOy, s.KayipOy],
+            Soluk: s.KapsamFarkli ? kapsamHucreleri : null))).ToList();
         bolumler.Add(new TabloBolumu($"İlçe düzeyi · {ErimeHesabi.TabanYili}'dan bugüne", "İlçe düzeyi",
-            $"{ilce.Ad} ilçesinin tamamı. İlçe sınırı bu dönemde değişmedi.", ilceSutunlari, ilceSatirlari, [],
+            $"{ilce.Ad} ilçesinin tamamı. İlçe sınırı bu dönemde değişmedi.", ilceSutunlari, ilceSatirlari,
+            e.KapsamNotu is { } kn ? [$"⚠ {kn}"] : [],
             RaporGrafikleri.IlceOrani(e) is { } ig ? [ig] : null));
 
         if (e.Rapor is { } r)

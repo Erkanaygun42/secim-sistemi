@@ -1,6 +1,7 @@
 using SecimSistemi.Data.Analiz;
 using SecimSistemi.Domain;
 using SecimSistemi.Domain.Analiz;
+using SecimSistemi.Importer;
 using SecimSistemi.Importer.Aktarim;
 using SecimSistemi.Importer.Eslestirme;
 using SecimSistemi.Tests.ImporterTestleri;
@@ -52,6 +53,51 @@ public sealed class IlOzetiTestleri : VeritabaniTesti, IDisposable
 
         var dsp = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("İSTANBUL", null, "dsp-orani", null));
         Assert.Equal(["ŞİŞLİ", "ESENYURT"], dsp.Ilceler.Select(x => x.Ilce.Ad)); // %6 > %2,5
+    }
+
+    [Fact]
+    public async Task Kocaeli2009_KoylerYalnizcaBuyuksehirde_BelediyeSerisindeTaban2014()
+    {
+        // Kandıra 2009: meclis yalnızca belediye mahallesi; büyükşehir mahalle + köy. 2014: köy mahalle oldu, iki dosyada da var.
+        await Yukle("2009_yerel_belediye-meclisi_kandira.xlsx", [997001, "MERKEZ MAH.", 1001, 90, 10]);
+        await Yukle("2009_yerel_buyuksehir-baskani_kandira.xlsx", [997001, "MERKEZ MAH.", 1001, 92, 8], [997002, "ÇAM KÖYÜ", 1002, 98, 2]);
+        await Yukle("2014_yerel_belediye-meclisi_kandira.xlsx", [997001, "MERKEZ MAH.", 1001, 96, 4], [997003, "ÇAM MAH.", 1002, 98, 2]);
+        await Yukle("2014_yerel_buyuksehir-baskani_kandira.xlsx", [997001, "MERKEZ MAH.", 1001, 97, 3], [997003, "ÇAM MAH.", 1002, 99, 1]);
+
+        var m = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "belediye-meclisi"));
+        var k = m.Ilceler.Single();
+        Assert.Equal((2014, 3m), (k.Taban!.Yil, k.Taban.Oran!.Value));          // 6 / 200
+        Assert.Equal((10m, true), (k.KapsamFarkli2009!.Oran!.Value, k.KapsamFarkli2009.KapsamFarkli)); // gri gösterilir
+        Assert.Equal((2014, 0m), (k.Son!.Yil, k.Puan!.Value));
+        Assert.Equal(2014, m.ToplamTaban!.Yil);
+        Assert.NotNull(m.ToplamKapsamFarkli2009);
+        Assert.True(m.TabanFarkliVar);
+        Assert.Contains(ErimeHesabi.KapsamUyarisi, m.KapsamNotu);
+
+        var b = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "buyuksehir-baskani"));
+        var kb = b.Ilceler.Single();
+        Assert.Equal((2009, 5m), (kb.Taban!.Yil, kb.Taban.Oran!.Value));        // büyükşehirde 2009 tabanı: 10 / 200
+        Assert.Null(kb.KapsamFarkli2009);
+        Assert.False(b.TabanFarkliVar);
+
+        var belge = RaporBelgeleri.IlOzeti(m, KaynakListesi.Bos, new DateTime(2026, 12, 4));
+        var tablo = belge.Bolumler[0];
+        Assert.Contains(tablo.Sutunlar, s => s.Baslik == "Taban yılı");
+        Assert.True(tablo.Satirlar[0].SolukMu(9));
+        Assert.Equal(10m, tablo.Satirlar[0].Degerler[9]);
+    }
+
+    [Fact]
+    public async Task EksizKoyAdi_KoyOlarakYuklenir_EkiOlmayanAdDurdurur()
+    {
+        // Kocaeli 2009 büyükşehir dosyalarında bazı köyler eksiz: "CUMAKÖY".
+        await Yukle("2009_yerel_buyuksehir-baskani_gebze.xlsx", [996001, "CUMHURİYET MAH.", 1001, 90, 10], [996002, "CUMAKÖY", 1002, 50, 1]);
+        var koy = Db.MahalleKoyler.Single(m => m.Kod == 996002);
+        Assert.Equal(MahalleKoyTuru.Koy, koy.Tur);
+
+        var hata = await Assert.ThrowsAsync<YuklemeHatasi>(() =>
+            Yukle("2014_yerel_buyuksehir-baskani_gebze.xlsx", [996003, "GEBZE CEZAEVİ", 1001, 90, 10]));
+        Assert.Contains("adından anlaşılamadı", hata.Message);
     }
 
     private static IlceOzeti Oz(string ad, decimal? oran, decimal? kayip) =>

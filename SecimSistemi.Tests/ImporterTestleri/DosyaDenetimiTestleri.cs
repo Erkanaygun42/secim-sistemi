@@ -25,12 +25,14 @@ public sealed class DosyaDenetimiTestleri : IDisposable
     }
 
     [Fact]
-    public void KontrolListesi_DortIlceDortYilUcOyTuru()
+    public void KontrolListesi_OnAltiIlceDortYilUcOyTuru()
     {
         var l = DosyaDenetimi.KontrolListesi();
 
-        Assert.Equal(48, l.Count);
-        Assert.Equal(["adalar", "bakirkoy", "esenyurt", "sisli"], l.Select(x => x.Ilce.DosyaAdi).Distinct().Order());
+        Assert.Equal(192, l.Count); // 4 İstanbul + 12 Kocaeli ilçesi
+        Assert.Equal(16, l.Select(x => x.Ilce.DosyaAdi).Distinct().Count());
+        Assert.Subset(l.Select(x => x.Ilce.DosyaAdi).ToHashSet(), new HashSet<string> { "adalar", "bakirkoy", "esenyurt", "sisli", "izmit", "kandira" });
+        Assert.Contains(l, x => x.Ad == "2009_yerel_buyuksehir-baskani_kandira.xlsx" && x.Ilce.Kod == "41-KANDIRA");
         Assert.Contains(l, x => x.Ad == "2014_yerel_buyuksehir-baskani_bakirkoy.xlsx");
         Assert.DoesNotContain(l, x => x.Ad.Contains("il-genel-meclisi")); // İstanbul büyükşehir: il genel meclisi yok
     }
@@ -44,7 +46,7 @@ public sealed class DosyaDenetimiTestleri : IDisposable
         var s = DosyaDenetimi.Denetle(_klasor);
 
         Assert.True(s.Temiz);
-        Assert.Equal(46, s.Eksikler.Count);
+        Assert.Equal(190, s.Eksikler.Count);
         Assert.DoesNotContain(s.Eksikler, e => e.Ad == "2024_yerel_belediye-meclisi_sisli.xlsx");
     }
 
@@ -113,9 +115,9 @@ public sealed class DosyaDenetimiTestleri : IDisposable
 
         DosyaDenetimi.Yazdir(DosyaDenetimi.Denetle(_klasor), yazi);
 
-        Assert.Contains("Kontrol listesi: 48 dosya (4 ilçe × 4 yıl × 3 oy türü", yazi.ToString());
+        Assert.Contains("Kontrol listesi: 192 dosya (16 ilçe × 4 yıl × 3 oy türü", yazi.ToString());
         Assert.Contains("ŞİŞLİ        2009 ···  2014 ···  2019 ···  2024 ✓··", yazi.ToString());
-        Assert.Contains("Sonuç: hata yok; 1/48 dosya var.", yazi.ToString());
+        Assert.Contains("Sonuç: hata yok; 1/192 dosya var.", yazi.ToString());
     }
 
     [Fact]

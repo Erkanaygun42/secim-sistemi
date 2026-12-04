@@ -28,10 +28,12 @@ public sealed record IlOzetiSorgusu(string? Il, string? OyTuru, string? Sirala =
         string.Join("&", Parametreler().Where(p => p.Value is not null).Select(p => $"{p.Key}={Uri.EscapeDataString((string)p.Value!)}"));
 }
 
-/// <summary>Bir ilçenin il özetindeki satırı: ilçenin tamamı için taban yılı (2009) ve son seçim.</summary>
+/// <summary>Bir ilçenin il özetindeki satırı: ilçenin tamamı için taban yılı (2009; kapsamı farklıysa 2014, K46) ve son seçim.</summary>
 /// <param name="Son">Son seçim: o seride DSP'nin pusulada olduğu en son yerel seçim; yoksa en son seçim.</param>
 /// <param name="SupheliMahalle">Son seçimde dönemi şüpheli (sınır kararı girilmemiş) mahalle sayısı.</param>
-public sealed record IlceOzeti(IlceSecenegi Ilce, IlceErimeSatiri? Taban, IlceErimeSatiri? Son, int MahalleSayisi, int SupheliMahalle)
+/// <param name="KapsamFarkli2009">2009'un kapsamı farklıysa 2009 satırı (gri gösterilir, taban değildir); değilse boş.</param>
+public sealed record IlceOzeti(IlceSecenegi Ilce, IlceErimeSatiri? Taban, IlceErimeSatiri? Son, int MahalleSayisi, int SupheliMahalle,
+    IlceErimeSatiri? KapsamFarkli2009 = null)
 {
     public decimal? Oran => Son?.Oran;
     public decimal? Puan => Son?.PuanFarki;
@@ -43,8 +45,18 @@ public sealed record IlceOzeti(IlceSecenegi Ilce, IlceErimeSatiri? Taban, IlceEr
 public sealed record IlOzeti(
     IReadOnlyList<string> Iller, string? Il, IReadOnlyList<OyTuru> Seriler, OyTuru OyTuru,
     IReadOnlyList<IlceOzeti> Ilceler, IlceErimeSatiri? ToplamTaban, IlceErimeSatiri? ToplamSon,
-    IlSiraAlani Alan, bool Azalan, IlOzetiSorgusu Sorgu)
+    IlSiraAlani Alan, bool Azalan, IlOzetiSorgusu Sorgu, IlceErimeSatiri? ToplamKapsamFarkli2009 = null)
 {
+    /// <summary>Tabanı 2009 olmayan (2009 kapsamı farklı) satır var mı.</summary>
+    public bool TabanFarkliVar => ToplamKapsamFarkli2009 is not null || Ilceler.Any(i => i.KapsamFarkli2009 is not null);
+
+    /// <summary>Kapsam notu (K46): yalnızca tabanı farklı satır varsa.</summary>
+    public string? KapsamNotu => TabanFarkliVar
+        ? $"Gri değerler: {ErimeHesabi.KapsamUyarisi}. 2009 belediye meclisi ve belediye başkanı seçimlerine yalnızca belediye " +
+          "sınırındaki mahalleler katıldı (köyler katılmadı); 2014'ten sonra ilçenin tamamı katılıyor. Bu ilçelerde ve toplamda " +
+          "erimenin tabanı 2014'tür; 2009 değeri yalnızca bilgi içindir. Büyükşehir başkanı serisinde taban 2009 kalır."
+        : null;
+
     /// <summary>İlin bilinen ilçe sayısı (uyarı için); bilinmiyorsa boş.</summary>
     public int? IlinIlceSayisi => Il is null ? null : IlOzetiHazirlayici.IlceSayilari.GetValueOrDefault(Il);
 
@@ -55,7 +67,7 @@ public sealed record IlOzeti(
         : null;
 
     public string FiltreOzeti => Il is null ? "" :
-        $"{Il} · {Metinler.Ad(OyTuru)} · {Ilceler.Count} ilçe · taban {ErimeHesabi.TabanYili} · sıra: {SiraAdi(Alan)} {(Azalan ? "azalan" : "artan")}";
+        $"{Il} · {Metinler.Ad(OyTuru)} · {Ilceler.Count} ilçe · taban {ErimeHesabi.TabanYili}{(TabanFarkliVar ? " (2009 kapsamı farklı olanlarda 2014)" : "")} · sıra: {SiraAdi(Alan)} {(Azalan ? "azalan" : "artan")}";
 
     public static string SiraAdi(IlSiraAlani a) => a switch
     {
@@ -111,28 +123,41 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         var servis = new ErimeRaporuServisi(db);
         var ozetler = new List<IlceOzeti>();
         var hamlar = new List<IReadOnlyList<KarneDegeri>>();
+        // Kapsam karşılaştırması (K46): belediye meclisi ve belediye başkanında büyükşehir başkanı satırları da okunur.
+        var karsilastirma = ErimeHesabi.KapsamKarsilastirmasi(oyTuru) ?? oyTuru;
         foreach (var ilce in ilceler)
         {
-            var degerler = await db.MahalleKarnesi.AsNoTracking()
-                .Where(k => k.IlceId == ilce.Id && k.SecimTuru == SecimTuru.Yerel && k.OyTuru == oyTuru)
+            var hepsi = await db.MahalleKarnesi.AsNoTracking()
+                .Where(k => k.IlceId == ilce.Id && k.SecimTuru == SecimTuru.Yerel && (k.OyTuru == oyTuru || k.OyTuru == karsilastirma))
                 .Select(k => new KarneDegeri(k.BirimKod, k.BirimAdi, k.Yil, k.OyTuru, k.ToplamOy, k.DspOyu, k.PusuladaMi))
                 .ToListAsync(ct);
+            var degerler = hepsi.Where(k => k.OyTuru == oyTuru).ToList();
             if (degerler.Count == 0) continue;
-            hamlar.Add(degerler);
-            var satirlar = ErimeHesabi.IlceErimesi(degerler, oyTuru);
+            hamlar.Add(hepsi);
+            var satirlar = ErimeHesabi.IlceErimesi(degerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(hepsi, oyTuru));
             var sinir = await new SinirAnaliziServisi(db).HazirlaAsync(ilce.Id, KarneServisi.Esikler, ct: ct);
             var son = SonSatir(satirlar);
-            ozetler.Add(new IlceOzeti(ilce, satirlar.FirstOrDefault(s => s.Yil == ErimeHesabi.TabanYili), son,
+            ozetler.Add(new IlceOzeti(ilce, TabanSatiri(satirlar), son,
                 son is null ? 0 : degerler.Count(d => d.Yil == son.Yil),
-                sinir.Birimler.Count(b => b.SupheliVar)));
+                sinir.Birimler.Count(b => b.SupheliVar), KapsamFarkli2009(satirlar)));
         }
 
         // Toplam: yüklü ilçelerin bütün mahallelerinin toplamı (aynı hesap, birim kodları ilçeler arasında çakışmaz).
-        var toplam = ErimeHesabi.IlceErimesi(hamlar.SelectMany(h => h), oyTuru);
+        // Bir ilçede 2009'un kapsamı farklıysa toplamın 2009'u da farklıdır; taban 2014 olur.
+        var tumDegerler = hamlar.SelectMany(h => h).ToList();
+        var toplam = ErimeHesabi.IlceErimesi(tumDegerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(tumDegerler, oyTuru));
         var cozulmus = new IlOzetiSorgusu(il, seriler.Count == 0 ? null : Metinler.Kod(oyTuru), IlOzetiSorgusu.Kod(alan), azalan ? "azalan" : "artan");
         return new IlOzeti(iller, il, seriler, oyTuru, Sirala(ozetler, alan, azalan),
-            toplam.FirstOrDefault(s => s.Yil == ErimeHesabi.TabanYili), SonSatir(toplam), alan, azalan, cozulmus);
+            TabanSatiri(toplam), SonSatir(toplam), alan, azalan, cozulmus, KapsamFarkli2009(toplam));
     }
+
+    /// <summary>Tabanın satırı (2009; 2009'un kapsamı farklıysa kapsamı tam ilk seçim).</summary>
+    public static IlceErimeSatiri? TabanSatiri(IReadOnlyList<IlceErimeSatiri> satirlar) =>
+        satirlar.FirstOrDefault(s => s.TabanMi && !s.KapsamFarkli);
+
+    /// <summary>2009'un kapsamı farklıysa 2009 satırı; değilse boş.</summary>
+    public static IlceErimeSatiri? KapsamFarkli2009(IReadOnlyList<IlceErimeSatiri> satirlar) =>
+        satirlar.FirstOrDefault(s => s.Yil == ErimeHesabi.TabanYili && s.KapsamFarkli);
 
     /// <summary>Son seçim: DSP'nin pusulada olduğu en son yıl; hiç yoksa en son yıl.</summary>
     public static IlceErimeSatiri? SonSatir(IReadOnlyList<IlceErimeSatiri> satirlar) =>

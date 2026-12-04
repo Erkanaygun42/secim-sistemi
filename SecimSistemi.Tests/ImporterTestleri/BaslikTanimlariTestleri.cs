@@ -114,7 +114,7 @@ public class BaslikTanimlariTestleri
 
         Assert.Equal(40, t.PartiEslemeleri.Count);
         Assert.Equal(39, t.Partiler.Count);
-        Assert.Equal(88, t.Bagimsizlar.Count);
+        Assert.Equal(146, t.Bagimsizlar.Count); // 88 İstanbul + 58 Kocaeli
         Assert.Contains(t.Partiler, p => p.KisaAd == "DSP");
     }
 }

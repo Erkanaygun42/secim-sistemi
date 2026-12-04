@@ -49,8 +49,15 @@ public sealed record ErimeRaporu(
     public IReadOnlyList<int> Yillar => SecimYillari ?? [];
 }
 
-/// <summary>İlçenin tamamı için bir seçimdeki değerler ve 2009'a göre erime.</summary>
-public sealed record IlceErimeSatiri(int Yil, long ToplamOy, long? DspOyu, decimal? Oran, decimal? PuanFarki, decimal? KorunmaOrani, decimal? BeklenenOy, decimal? KayipOy);
+/// <summary>İlçenin tamamı için bir seçimdeki değerler ve tabana göre erime.</summary>
+/// <param name="TabanYili">Serinin taban yılı: 2009; 2009'un kapsamı farklıysa kapsamı tam ilk seçim (K46).</param>
+/// <param name="KapsamFarkli">Bu seçimde seri ilçenin tamamını kapsamıyor (Kocaeli 2009: köyler belediye seçimine katılmadı).
+///   Değerler gösterilir ama tabanla karşılaştırılmaz.</param>
+public sealed record IlceErimeSatiri(int Yil, long ToplamOy, long? DspOyu, decimal? Oran, decimal? PuanFarki, decimal? KorunmaOrani,
+    decimal? BeklenenOy, decimal? KayipOy, int TabanYili = ErimeHesabi.TabanYili, bool KapsamFarkli = false)
+{
+    public bool TabanMi => Yil == TabanYili;
+}
 
 /// <summary>
 /// Erime raporunun hesap kuralları (veritabanından bağımsız):
@@ -69,6 +76,30 @@ public static class ErimeHesabi
 {
     public const int TabanYili = 2009;
     public const decimal KaleDilimi = 0.20m;
+
+    /// <summary>Kapsamı farklı seçim satırının uyarısı (K46).</summary>
+    public const string KapsamUyarisi = "kapsam farklı: köyler dahil değil";
+
+    /// <summary>
+    /// Serinin kapsamının hangi seriyle karşılaştırılacağı: belediye meclisi ve belediye başkanı, büyükşehir başkanıyla.
+    /// Büyükşehir başkanı seçimine ilçenin tamamı katılır; 2009'da Kocaeli köyleri belediye seçimine katılmadı (K46).
+    /// Diğer seriler için boş (kontrol yok).
+    /// </summary>
+    public static OyTuru? KapsamKarsilastirmasi(OyTuru oyTuru) =>
+        oyTuru is OyTuru.BelediyeMeclisi or OyTuru.BelediyeBaskani ? OyTuru.BuyuksehirBaskani : null;
+
+    /// <summary>
+    /// Serinin ilçenin tamamını kapsamadığı yıllar: aynı yılın karşılaştırma serisinde olup bu seride olmayan birim varsa.
+    /// İki seri aynı birimleri içeriyorsa (Esenyurt) boş döner. Yalnızca iki seride de verisi olan yıllar denetlenir.
+    /// </summary>
+    public static IReadOnlySet<int> KapsamFarkliYillar(IEnumerable<KarneDegeri> seri, IEnumerable<KarneDegeri> karsilastirma)
+    {
+        var birimler = seri.GroupBy(k => k.Yil).ToDictionary(g => g.Key, g => g.Select(k => k.BirimKod).ToHashSet());
+        return karsilastirma
+            .Where(k => birimler.TryGetValue(k.Yil, out var b) && !b.Contains(k.BirimKod))
+            .Select(k => k.Yil)
+            .ToHashSet();
+    }
 
     /// <summary>Yüzde oran; DSP pusulada değilse ya da toplam oy 0 ise boş.</summary>
     public static decimal? Oran(long toplamOy, long? dspOyu, bool pusuladaMi) =>
@@ -135,11 +166,15 @@ public static class ErimeHesabi
     }
 
     /// <summary>
-    /// İlçenin tamamı (bütün birimlerin toplamı) için her seçimdeki oran ve 2009'a göre erime.
+    /// İlçenin tamamı (bütün birimlerin toplamı) için her seçimdeki oran ve tabana göre erime.
     /// İlçe sınırı 2009'dan beri değişmediği sürece uzun dönem karşılaştırma bu düzeyde güvenilirdir.
+    /// Taban 2009'dur; 2009 <paramref name="kapsamFarkliYillar"/> içindeyse taban, kapsamı tam ilk seçimdir.
+    /// Kapsamı farklı yıllar ve tabandan önceki yıllar gösterilir ama tabanla karşılaştırılmaz (puan, korunma, kayıp boş).
     /// </summary>
-    public static IReadOnlyList<IlceErimeSatiri> IlceErimesi(IEnumerable<KarneDegeri> degerler, OyTuru oyTuru)
+    public static IReadOnlyList<IlceErimeSatiri> IlceErimesi(IEnumerable<KarneDegeri> degerler, OyTuru oyTuru,
+        IReadOnlySet<int>? kapsamFarkliYillar = null)
     {
+        var kapsam = kapsamFarkliYillar ?? new HashSet<int>();
         var yillar = degerler
             .Where(k => k.OyTuru == oyTuru)
             .GroupBy(k => k.Yil)
@@ -153,14 +188,21 @@ public static class ErimeHesabi
             })
             .ToList();
 
-        var taban = yillar.FirstOrDefault(y => y.Yil == TabanYili);
+        // 2009'un kapsamı farklı değilse taban 2009 (eskisi gibi; 2009 yoksa taban yok). Farklıysa kapsamı tam ilk sonraki seçim.
+        int tabanYili = !kapsam.Contains(TabanYili)
+            ? TabanYili
+            : yillar.Where(y => y.Yil > TabanYili && !kapsam.Contains(y.Yil)).Select(y => (int?)y.Yil).FirstOrDefault() ?? TabanYili;
+        var taban = yillar.FirstOrDefault(y => y.Yil == tabanYili && !kapsam.Contains(y.Yil));
+        decimal? tabanOrani = taban.Yil == tabanYili ? taban.Oran : null;
+
         return yillar.Select(y =>
         {
-            decimal? tabanOrani = taban.Yil == TabanYili ? taban.Oran : null;
-            decimal? beklenen = tabanOrani is not null && y.Oran is not null ? tabanOrani / 100m * y.Toplam : null;
-            return new IlceErimeSatiri(y.Yil, y.Toplam, y.Dsp, y.Oran, y.Oran - tabanOrani,
-                tabanOrani > 0 && y.Oran is not null ? y.Oran / tabanOrani : null,
-                beklenen, beklenen - y.Dsp);
+            bool karsilastirilir = !kapsam.Contains(y.Yil) && y.Yil >= tabanYili;
+            decimal? to = karsilastirilir ? tabanOrani : null;
+            decimal? beklenen = to is not null && y.Oran is not null ? to / 100m * y.Toplam : null;
+            return new IlceErimeSatiri(y.Yil, y.Toplam, y.Dsp, y.Oran, y.Oran - to,
+                to > 0 && y.Oran is not null ? y.Oran / to : null,
+                beklenen, beklenen - y.Dsp, tabanYili, kapsam.Contains(y.Yil));
         }).ToList();
     }
 

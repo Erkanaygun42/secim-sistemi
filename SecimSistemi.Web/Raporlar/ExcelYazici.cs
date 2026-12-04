@@ -17,6 +17,7 @@ public static class ExcelYazici
     private static readonly XLColor UyariRengi = XLColor.FromHtml("#FFF8E1");
     private static readonly XLColor BaslikRengi = XLColor.FromHtml("#F3F3F3");
     public static readonly XLColor DonemDisiRengi = XLColor.FromHtml("#E6E6E6");
+    public static readonly XLColor SolukYaziRengi = XLColor.FromHtml("#8A8A8A");
 
     public static byte[] Yaz(RaporBelgesi belge, Gorunum? gorunum = null)
     {
@@ -111,6 +112,7 @@ public static class ExcelYazici
                     continue;
                 }
                 Hucre(s.Cell(r, c + 1), bolum.Sutunlar[c].Tur, c < satir.Degerler.Count ? satir.Degerler[c] : null);
+                if (satir.SolukMu(c)) s.Cell(r, c + 1).Style.Font.SetFontColor(SolukYaziRengi);
             }
 
             if (satir.Tur is SatirTuru.Toplam or SatirTuru.Vurgu) aralik.Style.Font.SetBold();

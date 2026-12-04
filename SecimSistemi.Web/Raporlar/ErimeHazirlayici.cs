@@ -28,7 +28,28 @@ public sealed record ErimeSonucu(
     public ErimeRaporu? Rapor => Raporlar.GetValueOrDefault(OyTuru);
 
     public string FiltreOzeti => Ilce is null ? "" :
-        $"{Ilce.IlAdi} / {Ilce.Ad} · yerel seçimler · taban {ErimeHesabi.TabanYili} · mahalle tablosu: {Metinler.Ad(OyTuru)}";
+        $"{Ilce.IlAdi} / {Ilce.Ad} · yerel seçimler · taban {ErimeHesabi.TabanYili}{TabanEki} · mahalle tablosu: {Metinler.Ad(OyTuru)}";
+
+    /// <summary>İlçe tablosunda tabanı 2009 olmayan seriler (2009 kapsamı farklı, K46).</summary>
+    public IReadOnlyList<OyTuru> TabanFarkliSeriler =>
+        [.. IlceErimesi.Where(kv => kv.Value.Any(s => s.KapsamFarkli)).Select(kv => kv.Key).OrderBy(Metinler.SeriSirasi)];
+
+    private string TabanEki => TabanFarkliSeriler.Count == 0 ? "" :
+        $" ({string.Join(", ", TabanFarkliSeriler.Select(Metinler.Ad))}: {IlceErimesi[TabanFarkliSeriler[0]][0].TabanYili})";
+
+    /// <summary>İlçe tablosunun puan başlığı: bütün seriler 2009 tabanlıysa eskisi gibi, değilse "tabana göre".</summary>
+    public string PuanBasligi => TabanFarkliSeriler.Count == 0 ? $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)" : "Puan (tabana göre)";
+
+    /// <summary>İlçe tablosunun kapsam notu; kapsamı farklı satır yoksa boş.</summary>
+    public string? KapsamNotu => TabanFarkliSeriler.Count == 0 ? null :
+        $"Gri satır: {ErimeHesabi.KapsamUyarisi}. 2009 belediye meclisi ve belediye başkanı seçimlerine yalnızca belediye sınırındaki " +
+        "mahalleler katıldı (köyler katılmadı); 2014'ten sonra ilçenin tamamı katılıyor. Bu yüzden " +
+        $"{string.Join(" ve ", TabanFarkliSeriler.Select(s => Metinler.Ad(s).ToLower(Metinler.Turkce)))} serisinde erimenin tabanı " +
+        $"{IlceErimesi[TabanFarkliSeriler[0]][0].TabanYili}'tür; 2009 değeri yalnızca bilgi içindir. Büyükşehir başkanı serisinde taban 2009 kalır.";
+
+    /// <summary>Seri hücresinin metni: tabanı 2009 değilse taban yılı eklenir.</summary>
+    public string SeriAdi(OyTuru seri) =>
+        IlceErimesi.TryGetValue(seri, out var l) && l.Any(s => s.KapsamFarkli) ? $"{Metinler.Ad(seri)} (taban {l[0].TabanYili})" : Metinler.Ad(seri);
 
     /// <summary>Mahalle satırları dönemlerine göre: en uzun dönem önce; dönem içinde raporun sırası (kayıp oy).</summary>
     public IEnumerable<IGrouping<string, ErimeSatiri>> DonemGruplari() =>

@@ -36,6 +36,10 @@ else
     <MudText Typo="Typo.body2" Class="mb-3">
         @ilce.Ad ilçesinin tamamı. İlçe sınırı bu dönemde değişmedi; bu yüzden uzun dönem karşılaştırma ilçe düzeyinde yapılır.
     </MudText>
+    @if (_sonuc.KapsamNotu is { } kapsamNotu)
+    {
+        <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">@kapsamNotu</MudAlert>
+    }
     <GrafikKutusu Grafik="RaporGrafikleri.IlceOrani(_sonuc)" />
     <MudSimpleTable Dense="true" Bordered="true" Class="mb-2">
         <thead>
@@ -45,7 +49,7 @@ else
                 <SutunBasligi Tanim="SutunSozlugu.ToplamOy" Sag="true" />
                 <SutunBasligi Tanim="SutunSozlugu.DspOyu" Sag="true" />
                 <SutunBasligi Tanim="SutunSozlugu.DspOrani" Sag="true" />
-                <SutunBasligi Baslik="@PuanBasligi" Tanim="SutunSozlugu.PuanTabana" Sag="true" />
+                <SutunBasligi Baslik="@_sonuc.PuanBasligi" Tanim="SutunSozlugu.PuanTabana" Sag="true" />
                 <SutunBasligi Tanim="SutunSozlugu.Korunma" Sag="true" />
                 <SutunBasligi Baslik="Beklenen oy" Tanim="SutunSozlugu.Beklenen" Sag="true" />
                 <SutunBasligi Baslik="Kayıp oy" Tanim="SutunSozlugu.Kayip" Sag="true" />
@@ -56,12 +60,19 @@ else
             {
                 @foreach (var (s, i) in satirlar.Select((s, i) => (s, i)))
                 {
-                    <tr class="@(i == satirlar.Count - 1 ? "satir-son" : "")">
+                    <tr class="@(i == satirlar.Count - 1 ? "satir-son" : "") @(s.KapsamFarkli ? "satir-kapsam" : "")"
+                        title="@(s.KapsamFarkli ? ErimeHesabi.KapsamUyarisi : null)">
                         @if (i == 0)
                         {
-                            <td rowspan="@satirlar.Count"><b>@Metinler.Ad(seri)</b></td>
+                            <td rowspan="@satirlar.Count"><b>@_sonuc.SeriAdi(seri)</b></td>
                         }
-                        <td class="sayi">@s.Yil</td>
+                        <td class="sayi">
+                            @s.Yil
+                            @if (s.KapsamFarkli)
+                            {
+                                <span class="kapsam-farkli">⚠ @ErimeHesabi.KapsamUyarisi</span>
+                            }
+                        </td>
                         <td class="sayi">@Metinler.Oy(s.ToplamOy)</td>
                         <td class="sayi">@Metinler.Oy(s.DspOyu)</td>
                         <td class="sayi">@Metinler.Oran(s.Oran)</td>
@@ -199,7 +210,6 @@ else
 
     private ErimeSonucu? _sonuc;
 
-    private static readonly string PuanBasligi = $"Puan ({Metinler.Yonelme(ErimeHesabi.TabanYili)} göre)";
     private static string YilBasligi(int y) => $"{y} %";
     private static string DonemDisiIpucu(int y, string donem) => $"{y}: karşılaştırılabilir dönemin ({donem}) dışında";
 
