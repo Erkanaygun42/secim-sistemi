@@ -19,6 +19,10 @@ else
 
     <MudPaper Outlined="true" Class="pa-4 mb-4">
         <div class="filtreler">
+            <MudSelect T="string" Label="Görünüm" Value="@(_sonuc.Sorgu.TekSecimMi ? IlOzetiSorgusu.TekSecimKodu : "erime")" ValueChanged="GorunumDegisti" Variant="Variant.Outlined" Margin="Margin.Dense">
+                <MudSelectItem Value="@("erime")">Erime (dönem)</MudSelectItem>
+                <MudSelectItem Value="@IlOzetiSorgusu.TekSecimKodu">Tek seçim</MudSelectItem>
+            </MudSelect>
             <MudSelect T="string" Label="İl" Value="@il" ValueChanged="IlDegisti" Variant="Variant.Outlined" Margin="Margin.Dense">
                 @foreach (var i in _sonuc.Iller)
                 {
@@ -31,6 +35,15 @@ else
                     <MudSelectItem Value="@Metinler.Kod(o)">@Metinler.Ad(o)</MudSelectItem>
                 }
             </MudSelect>
+            @if (_sonuc.Sorgu.TekSecimMi && _sonuc.TekSecim is { } tsf)
+            {
+                <MudSelect T="int" Label="Yıl" Value="@tsf.Yil" ValueChanged="YilDegisti" Variant="Variant.Outlined" Margin="Margin.Dense">
+                    @foreach (var y in tsf.Yillar)
+                    {
+                        <MudSelectItem Value="@y">@y</MudSelectItem>
+                    }
+                </MudSelect>
+            }
             <MudSpacer />
             <DisaAktarButonlari Rapor="il" Sorgu="@_sonuc.Sorgu.SorguMetni()" />
         </div>
@@ -46,6 +59,12 @@ else
         <MudAlert Severity="Severity.Warning" Class="mb-3">@kapsam</MudAlert>
     }
 
+    @if (_sonuc.Sorgu.TekSecimMi)
+    {
+        @TekSecimGorunumu(_sonuc)
+    }
+    else
+    {
     @if (_sonuc.ToplamSon is { } t)
     {
         <MudText Class="mb-3">
@@ -152,6 +171,7 @@ else
     </MudSimpleTable>
 
     <RaporNotlari Maddeler="RaporBelgeleri.IlNotlari" />
+    }
 }
 
 @code {
@@ -159,15 +179,176 @@ else
     [SupplyParameterFromQuery(Name = "oy-turu")] public string? OyTuru { get; set; }
     [SupplyParameterFromQuery(Name = "sirala")] public string? Sirala { get; set; }
     [SupplyParameterFromQuery(Name = "yon")] public string? Yon { get; set; }
+    [SupplyParameterFromQuery(Name = "gorunum")] public string? Gorunum { get; set; }
+    [SupplyParameterFromQuery(Name = "yil")] public string? Yil { get; set; }
 
     private IlOzeti? _sonuc;
 
     protected override async Task OnParametersSetAsync() =>
-        _sonuc = await Hazirlayici.HazirlaAsync(new IlOzetiSorgusu(Il, OyTuru, Sirala, Yon));
+        _sonuc = await Hazirlayici.HazirlaAsync(new IlOzetiSorgusu(Il, OyTuru, Sirala, Yon, Gorunum, Yil));
 
     private void Git(IlOzetiSorgusu s) => Nav.NavigateTo(Nav.GetUriWithQueryParameters(s.Parametreler()));
     private void IlDegisti(string il) => Git(_sonuc!.Sorgu with { Il = il });
     private void OyTuruDegisti(string kod) => Git(_sonuc!.Sorgu with { OyTuru = kod });
+    private void GorunumDegisti(string kod) =>
+        Git(_sonuc!.Sorgu with { Gorunum = kod == IlOzetiSorgusu.TekSecimKodu ? kod : null, Yil = null });
+    private void YilDegisti(int yil) => Git(_sonuc!.Sorgu with { Yil = yil.ToString() });
+
+    /// <summary>Tek seçim görünümü: seçilen yılın ilçe tablosu ve "Yıllar yan yana" tablosu (karşılaştırma yok).</summary>
+    private static RenderFragment TekSecimGorunumu(IlOzeti o) => __builder =>
+    {
+        if (o.TekSecim is not { } ts)
+        {
+            <MudAlert Severity="Severity.Info">Bu oy türünde yüklü seçim yok.</MudAlert>
+            return;
+        }
+        var yil = ts.Yil;
+        var ilGeneli = ts.IlGeneli(yil);
+        var girdigi = ts.Girdigi(yil);
+        <MudText Typo="Typo.h6" Class="mb-2">Tek seçim · @yil · @Metinler.Ad(o.OyTuru)</MudText>
+        <MudText Class="mb-2">@RaporBelgeleri.TekSecimAciklamasi</MudText>
+        @if (ts.KapsamFarkliVar(yil))
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">Gri satırlar (⚠): @ErimeHesabi.KapsamUyarisi.</MudAlert>
+        }
+        <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-4">
+            <thead>
+                <tr>
+                    <th class="sayi">#</th>
+                    <th>İlçe</th>
+                    <th class="sayi">Toplam oy</th>
+                    <th class="sayi">DSP oyu</th>
+                    <th class="sayi">DSP %</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (x, i) in ts.Ilceler.Select((x, i) => (x, i + 1)))
+                {
+                    var d = x.Deger(yil);
+                    <tr class="@(d?.KapsamFarkli == true ? "satir-kapsam" : "")" title="@(d?.KapsamFarkli == true ? ErimeHesabi.KapsamUyarisi : null)">
+                        <td class="sayi">@i</td>
+                        <td>@x.Ilce.Ad@(d?.KapsamFarkli == true ? " ⚠" : "")</td>
+                        @if (d is null)
+                        {
+                            <td colspan="3" class="toplam-aciklama">@TekSecimOzeti.VeriYok</td>
+                        }
+                        else
+                        {
+                            <td class="sayi">@Metinler.Oy(d.ToplamOy)</td>
+                            @if (d.Pusulada)
+                            {
+                                <td class="sayi">@Metinler.Oy(d.DspOyu)</td>
+                                <td class="sayi">@Metinler.Oran(d.Oran)</td>
+                            }
+                            else
+                            {
+                                <td colspan="2" class="toplam-aciklama">@TekSecimOzeti.PusuladaDegil</td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                @TekSecimToplamSatiri(ilGeneli is null ? ts.IlGeneliAdi : $"{ts.IlGeneliAdi} · {ilGeneli.IlceSayisi} ilçe", ilGeneli)
+                @TekSecimToplamSatiri(TekSecimOzeti.GirdigiAdi(girdigi?.IlceSayisi ?? 0), girdigi)
+            </tfoot>
+        </MudSimpleTable>
+
+        <MudText Typo="Typo.h6" Class="mb-2">Yıllar yan yana · @Metinler.Ad(o.OyTuru) · DSP %</MudText>
+        @if (ts.KapsamFarkliVar())
+        {
+            <MudAlert Severity="Severity.Info" Dense="true" Class="mb-3">Gri değerler (⚠): @ErimeHesabi.KapsamUyarisi.</MudAlert>
+        }
+        <MudSimpleTable Dense="true" Hover="true" Bordered="true" Class="mb-2">
+            <thead>
+                <tr>
+                    <th class="sayi">#</th>
+                    <th>İlçe</th>
+                    @foreach (var y in ts.Yillar)
+                    {
+                        <th class="sayi">@y</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var (x, i) in ts.Ilceler.Select((x, i) => (x, i + 1)))
+                {
+                    <tr>
+                        <td class="sayi">@i</td>
+                        <td>@x.Ilce.Ad</td>
+                        @foreach (var y in ts.Yillar)
+                        {
+                            var d = x.Deger(y);
+                            @if (d is null)
+                            {
+                                <td class="sayi soluk">@TekSecimOzeti.VeriYok</td>
+                            }
+                            else if (d.KapsamFarkli)
+                            {
+                                <td class="sayi kapsam-hucre" title="@ErimeHesabi.KapsamUyarisi">@(d.Pusulada ? Metinler.Oran(d.Oran) : Metinler.Bos) ⚠</td>
+                            }
+                            else
+                            {
+                                <td class="sayi" title="@(d.Pusulada ? null : TekSecimOzeti.PusuladaDegil)">@(d.Pusulada ? Metinler.Oran(d.Oran) : Metinler.Bos)</td>
+                            }
+                        }
+                    </tr>
+                }
+            </tbody>
+            <tfoot>
+                @YanYanaToplamSatirlari(ts.IlGeneliAdi, ts.Yillar.Select(ts.IlGeneli).ToList())
+                @YanYanaToplamSatirlari(TekSecimOzeti.GirdigiAdi(null), ts.Yillar.Select(ts.Girdigi).ToList())
+            </tfoot>
+        </MudSimpleTable>
+        <RaporNotlari Maddeler="RaporBelgeleri.TekSecimNotlari" />
+    };
+
+    private static RenderFragment TekSecimToplamSatiri(string ad, TekSecimToplami? t) => __builder =>
+    {
+        <tr class="@(t?.KapsamFarkli == true ? "satir-kapsam" : "")">
+            <td></td>
+            <td><b>@ad</b>@(t?.KapsamFarkli == true ? " ⚠" : "")</td>
+            @if (t is null)
+            {
+                <td colspan="3" class="toplam-aciklama">DSP hiçbir ilçede pusulada değildi</td>
+            }
+            else
+            {
+                <td class="sayi"><b>@Metinler.Oy(t.ToplamOy)</b></td>
+                @if (t.DspOyu is null)
+                {
+                    <td colspan="2" class="toplam-aciklama">@TekSecimOzeti.PusuladaDegil</td>
+                }
+                else
+                {
+                    <td class="sayi"><b>@Metinler.Oy(t.DspOyu)</b></td>
+                    <td class="sayi"><b>@Metinler.Oran(t.Oran)</b></td>
+                }
+            }
+        </tr>
+    };
+
+    private static RenderFragment YanYanaToplamSatirlari(string ad, IReadOnlyList<TekSecimToplami?> l) => __builder =>
+    {
+        <tr>
+            <td></td>
+            <td><b>@ad</b></td>
+            @foreach (var t in l)
+            {
+                <td class="sayi @(t?.KapsamFarkli == true ? "kapsam-hucre" : "")" title="@(t?.KapsamFarkli == true ? ErimeHesabi.KapsamUyarisi : null)">
+                    <b>@Metinler.Oran(t?.Oran)</b>@(t?.KapsamFarkli == true ? " ⚠" : "")
+                </td>
+            }
+        </tr>
+        <tr>
+            <td></td>
+            <td class="soluk">dahil ilçe sayısı</td>
+            @foreach (var t in l)
+            {
+                <td class="sayi soluk">@(t?.IlceSayisi ?? 0)</td>
+            }
+        </tr>
+    };
 
     /// <summary>Taban oranı; taban 2009 değilse yılı, 2009'un kapsamı farklıysa altında gri 2009 değeri (K46).</summary>
     private static RenderFragment TabanHucresi(IlceErimeSatiri? taban, IlceErimeSatiri? kapsam2009, bool kalin) => __builder =>

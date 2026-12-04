@@ -131,6 +131,68 @@ public sealed class IlOzetiTestleri : VeritabaniTesti, IDisposable
         Assert.StartsWith("İl geneli ölçüsü", tablo.Aciklama);
     }
 
+    [Fact]
+    public async Task TekSecim_PusuladaOlmayanIlceBos_IkiToplamHesaplanir_ErimeDegismez()
+    {
+        // 2024 meclis: Derince'de DSP 2/100, Gebze'de DSP listesi yok. 2009 meclis Derince'de köysüz (kapsam farklı), Gebze'de DSP 6/100.
+        await Yukle("2009_yerel_belediye-meclisi_derince.xlsx", [995001, "A MAH.", 1001, 90, 10]);
+        await Yukle("2009_yerel_buyuksehir-baskani_derince.xlsx", [995001, "A MAH.", 1001, 95, 5], [995002, "B KÖYÜ", 1002, 99, 1]);
+        await Yukle("2009_yerel_belediye-meclisi_gebze.xlsx", [995101, "C MAH.", 1001, 94, 6]);
+        await Yukle("2024_yerel_belediye-meclisi_derince.xlsx", [995001, "A MAH.", 1001, 98, 2]);
+        await YukleBaslikla("2024_yerel_belediye-meclisi_gebze.xlsx", ["Muhtarlık Id", "Muhtarlık Adı", "Sandık No", "AK PARTİ"], [995101, "C MAH.", 1001, 300]);
+
+        var erime = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "belediye-meclisi"));
+        var o = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "belediye-meclisi", Gorunum: "tek-secim"));
+
+        // Erime görünümünün değerleri görünümden bağımsız.
+        Assert.Equal(erime.Ilceler.Select(x => (x.Ilce.Ad, x.Oran, x.Kayip)), o.Ilceler.Select(x => (x.Ilce.Ad, x.Oran, x.Kayip)));
+        Assert.Equal(erime.ToplamSonAciklamasi, o.ToplamSonAciklamasi);
+        Assert.Null(erime.Sorgu.Gorunum);
+        Assert.Equal(("tek-secim", "2024"), (o.Sorgu.Gorunum, o.Sorgu.Yil));   // yıl verilmezse en son yıl
+
+        var ts = o.TekSecim!;
+        Assert.Equal([2009, 2024], ts.Yillar);
+        Assert.Equal(["DERİNCE", "GEBZE"], ts.Ilceler.Select(x => x.Ilce.Ad));
+        var gebze = ts.Ilceler[1].Deger(2024)!;
+        Assert.Equal((300L, (long?)null, (decimal?)null, false), (gebze.ToplamOy, gebze.DspOyu, gebze.Oran, gebze.Pusulada));
+        // Bütün ilçeler: 2 / 400 = %0,5 (2 ilçe); DSP'nin girdiği: 2 / 100 = %2 (1 ilçe).
+        Assert.Equal((400L, 2L, 0.5m, 2), (ts.IlGeneli(2024)!.ToplamOy, ts.IlGeneli(2024)!.DspOyu!.Value, ts.IlGeneli(2024)!.Oran!.Value, ts.IlGeneli(2024)!.IlceSayisi));
+        Assert.Equal((100L, 2m, 1), (ts.Girdigi(2024)!.ToplamOy, ts.Girdigi(2024)!.Oran!.Value, ts.Girdigi(2024)!.IlceSayisi));
+        // 2009: Derince kapsamı farklı (gri); toplam da kapsamı farklı sayılır.
+        Assert.True(ts.Ilceler[0].Deger(2009)!.KapsamFarkli);
+        Assert.False(ts.Ilceler[1].Deger(2009)!.KapsamFarkli);
+        Assert.Equal((8m, true), (ts.IlGeneli(2009)!.Oran!.Value, ts.IlGeneli(2009)!.KapsamFarkli));   // 16 / 200
+
+        var b = RaporBelgeleri.IlTekSecim(o, KaynakListesi.Bos, new DateTime(2026, 12, 4));
+        Assert.Equal(2, b.Bolumler.Count);
+        var t1 = b.Bolumler[0];
+        Assert.Equal(TekSecimOzeti.PusuladaDegil, t1.Satirlar[1].Degerler[3]);     // Gebze DSP oyu
+        Assert.Equal("Yüklü ilçelerin tamamı · 2 ilçe", t1.Satirlar[2].Degerler[1]); // 12 ilçeden 2'si yüklü
+        Assert.Equal("DSP'nin girdiği ilçeler (1 ilçe)", t1.Satirlar[3].Degerler[1]);
+        Assert.Equal(0.5m, t1.Satirlar[2].Degerler[4]);
+        var t2 = b.Bolumler[1];
+        Assert.Equal(["#", "İlçe", "2009 DSP %", "2024 DSP %"], t2.Sutunlar.Select(s => s.Baslik));
+        Assert.True(t2.Satirlar[0].SolukMu(2));            // Derince 2009 gri
+        Assert.Null(t2.Satirlar[1].Degerler[3]);            // Gebze 2024 pusulada değil → —
+        Assert.Equal(1, t2.Satirlar[^1].Degerler[3]);       // DSP'nin girdiği ilçe sayısı 2024
+        Assert.Contains(t2.Notlar, n => n.Contains(ErimeHesabi.KapsamUyarisi));
+        Assert.Equal("il_KOCAELİ_belediye-meclisi_tek-secim_2024", b.DosyaAdi);
+
+        // Yıl seçimi
+        var o2009 = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "belediye-meclisi", Gorunum: "tek-secim", Yil: "2009"));
+        Assert.Equal(2009, o2009.TekSecim!.Yil);
+    }
+
+    [Fact]
+    public void TekSecimToplami_HicPusuladaDegilse_DspBos_DahilIlceYoksaToplamYok()
+    {
+        TekSecimDegeri[] yok = [new(100, null, null, false), new(50, null, null, false)];
+        var t = TekSecimOzeti.Topla(yok, yalnizGirdigi: false)!;
+        Assert.Equal((150L, (long?)null, (decimal?)null, 2), (t.ToplamOy, t.DspOyu, t.Oran, t.IlceSayisi));
+        Assert.Null(TekSecimOzeti.Topla(yok, yalnizGirdigi: true));
+        Assert.Null(TekSecimOzeti.Topla([], yalnizGirdigi: false));
+    }
+
     private static IlceOzeti Oz(string ad, decimal? oran, decimal? kayip) =>
         new(new IlceSecenegi(0, $"34-{ad}", ad, "İSTANBUL"), null,
             new IlceErimeSatiri(2024, 100, 1, oran, null, null, null, kayip), 1, 0);

@@ -53,7 +53,9 @@ public sealed class BelgeHazirlayici(KarneHazirlayici karne, ErimeHazirlayici er
                 foreach (var i in o.Ilceler) listeler.Add(await kaynaklar.ListeleAsync(i.Ilce.Id, ct: ct));
                 var birlesik = new KaynakListesi([.. listeler.SelectMany(l => l.Dosyalar).Order(StringComparer.Ordinal)],
                     listeler.Max(l => l.SonYukleme));
-                return RaporBelgeleri.IlOzeti(o, birlesik, uretim);
+                return o.Sorgu.TekSecimMi && o.TekSecim is not null
+                    ? RaporBelgeleri.IlTekSecim(o, birlesik, uretim)
+                    : RaporBelgeleri.IlOzeti(o, birlesik, uretim);
             }
             default:
                 return null;

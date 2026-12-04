@@ -515,3 +515,16 @@ Projede alınan kararlar ve gerekçeleri. Yeni karar en alta, ilgili bölüme ek
   yüklü ilçelerdeki toplamı (taban 2009) gösterilir; PDF ve Excel'de tablonun açıklamasında. Büyükşehir başkanı seçimine ilçenin
   tamamı katılır ve DSP her ilçede aynı adayla pusuladadır. İlde büyükşehir başkanı seçimi yoksa gösterilmez.
 - **Ertelendi:** "ortak ilçeler üzerinden toplam" (yalnızca DSP'nin iki seçimde de pusulada olduğu ilçeler) sunumdan sonraya.
+
+### K48. İl özetinde "Tek seçim" görünümü (2026-12-04, kocaeli dalı)
+- **Karar (kullanıcı):** il özetinin üstünde görünüm seçici: "Erime (dönem)" (eski hâli, değişmedi) ve "Tek seçim"
+  (`/il?gorunum=tek-secim&yil=2024`). Tek seçimde yıl ve oy türü seçilir; ilçe başına toplam oy, DSP oyu ve DSP %. DSP pusulada
+  değilse oy boş, yerine "pusulada değil".
+- **Toplamlar:** yıllar karşılaştırılmadığı için toplam, DSP bazı ilçelerde pusulada olmasa da hesaplanır (K47'nin kuralı yalnızca
+  erime görünümü içindir). İki satır: "İl geneli (bütün ilçeler)" (DSP'nin pusulada olmadığı ilçelerin toplam oyu paydada, DSP
+  oyu yok) ve "DSP'nin girdiği ilçeler (X ilçe)"; ikisinde de dahil ilçe sayısı yazılır. İlin bütün ilçeleri yüklü değilse
+  ilk satırın adı "Yüklü ilçelerin tamamı" olur.
+- **Yıllar yan yana:** ilçeler satırda, yüklü yıllar sütunda DSP %; pusulada değilse "—", verisi yoksa "veri yok". 2009 kapsamı
+  farklıysa (K46) gri ve ⚠, uyarı metni tablonun üstünde ve notlarda. Toplam satırlarının altında her yıl için dahil ilçe sayısı.
+- **Hesap:** ilçe değerleri erime görünümündeki ilçe satırlarıyla aynı toplamlardır (`ErimeHesabi.IlceErimesi`, değiştirilmedi).
+  Excel ve PDF iki tabloyu da verir (`il_<il>_<oy-türü>_tek-secim_<yıl>`).

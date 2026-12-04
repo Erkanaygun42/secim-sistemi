@@ -10,8 +10,14 @@ namespace SecimSistemi.Web.Raporlar;
 public enum IlSiraAlani { Ad, DspOrani, Puan, Korunma, Kayip }
 
 /// <summary>İl özetinin adresteki filtreleri: <c>?il=İSTANBUL&amp;oy-turu=belediye-meclisi&amp;sirala=kayip&amp;yon=azalan</c>.</summary>
-public sealed record IlOzetiSorgusu(string? Il, string? OyTuru, string? Sirala = null, string? Yon = null)
+/// <param name="Gorunum">Boş: erime (dönem) görünümü; <c>tek-secim</c>: tek seçim görünümü.</param>
+/// <param name="Yil">Tek seçim görünümünde seçilen yıl.</param>
+public sealed record IlOzetiSorgusu(string? Il, string? OyTuru, string? Sirala = null, string? Yon = null, string? Gorunum = null, string? Yil = null)
 {
+    public const string TekSecimKodu = "tek-secim";
+
+    public bool TekSecimMi => Gorunum == TekSecimKodu;
+
     public static readonly IReadOnlyDictionary<string, IlSiraAlani> SiraKodlari = new Dictionary<string, IlSiraAlani>
     {
         ["ad"] = IlSiraAlani.Ad, ["dsp-orani"] = IlSiraAlani.DspOrani, ["puan"] = IlSiraAlani.Puan,
@@ -20,9 +26,9 @@ public sealed record IlOzetiSorgusu(string? Il, string? OyTuru, string? Sirala =
 
     public static string Kod(IlSiraAlani a) => SiraKodlari.First(x => x.Value == a).Key;
 
-    public static IlOzetiSorgusu Oku(IQueryCollection q) => new(q["il"], q["oy-turu"], q["sirala"], q["yon"]);
+    public static IlOzetiSorgusu Oku(IQueryCollection q) => new(q["il"], q["oy-turu"], q["sirala"], q["yon"], q["gorunum"], q["yil"]);
 
-    public Dictionary<string, object?> Parametreler() => new() { ["il"] = Il, ["oy-turu"] = OyTuru, ["sirala"] = Sirala, ["yon"] = Yon };
+    public Dictionary<string, object?> Parametreler() => new() { ["il"] = Il, ["oy-turu"] = OyTuru, ["sirala"] = Sirala, ["yon"] = Yon, ["gorunum"] = Gorunum, ["yil"] = Yil };
 
     public string SorguMetni() =>
         string.Join("&", Parametreler().Where(p => p.Value is not null).Select(p => $"{p.Key}={Uri.EscapeDataString((string)p.Value!)}"));
@@ -59,7 +65,8 @@ public sealed record IlOzeti(
     IReadOnlyList<string> Iller, string? Il, IReadOnlyList<OyTuru> Seriler, OyTuru OyTuru,
     IReadOnlyList<IlceOzeti> Ilceler, IlceErimeSatiri? ToplamTaban, IlceErimeSatiri? ToplamSon,
     IlSiraAlani Alan, bool Azalan, IlOzetiSorgusu Sorgu, IlceErimeSatiri? ToplamKapsamFarkli2009 = null,
-    IReadOnlyDictionary<int, IReadOnlyList<string>>? PusulaDisiIlceler = null, IlGeneliOzeti? IlGeneli = null)
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? PusulaDisiIlceler = null, IlGeneliOzeti? IlGeneli = null,
+    TekSecimOzeti? TekSecim = null)
 {
     /// <summary>
     /// Toplam satırı DSP'nin bazı ilçelerde pusulada olmaması yüzünden hesaplanmadıysa açıklama (K47):
@@ -166,6 +173,7 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         var servis = new ErimeRaporuServisi(db);
         var ozetler = new List<IlceOzeti>();
         var hamlar = new List<IReadOnlyList<KarneDegeri>>();
+        var tekSecim = new List<TekSecimIlcesi>();
         var buyuksehir = new List<KarneDegeri>();
         var pusulaDisi = new Dictionary<int, List<string>>();
         var bsPusulaDisi = new Dictionary<int, List<string>>();
@@ -192,6 +200,7 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
             hamlar.Add(hepsi.Where(k => k.OyTuru == oyTuru || k.OyTuru == karsilastirma).ToList());
             PusulaDisiEkle(pusulaDisi, degerler, ilce.Ad);
             var satirlar = ErimeHesabi.IlceErimesi(degerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(hepsi, oyTuru));
+            tekSecim.Add(TekSecimOzeti.Ilce(ilce, satirlar));
             var sinir = await new SinirAnaliziServisi(db).HazirlaAsync(ilce.Id, KarneServisi.Esikler, ct: ct);
             var son = SonSatir(satirlar);
             ozetler.Add(new IlceOzeti(ilce, TabanSatiri(satirlar), son,
@@ -203,7 +212,15 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         // Bir ilçede 2009'un kapsamı farklıysa toplamın 2009'u da farklıdır; taban 2014 olur.
         var tumDegerler = hamlar.SelectMany(h => h).ToList();
         var toplam = ErimeHesabi.IlceErimesi(tumDegerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(tumDegerler, oyTuru));
-        var cozulmus = new IlOzetiSorgusu(il, seriler.Count == 0 ? null : Metinler.Kod(oyTuru), IlOzetiSorgusu.Kod(alan), azalan ? "azalan" : "artan");
+        // Tek seçim görünümü (aynı satırlardan; erime hesabı değişmez). Yıl verilmezse ya da yüklü değilse en son yıl.
+        var tsYillar = tekSecim.SelectMany(t => t.Yillar.Keys).Distinct().Order().ToList();
+        var tsYil = int.TryParse(sorgu.Yil, out var y) && tsYillar.Contains(y) ? y : tsYillar.LastOrDefault();
+        var tekSecimOzeti = tsYillar.Count == 0 ? null : new TekSecimOzeti(tsYillar, tsYil,
+            [.. tekSecim.OrderBy(t => t.Ilce.Ad, Siralama.Turkce)],
+            il is not null && IlceSayilari.GetValueOrDefault(il) is var n and > 0 && ilceler.Count >= n);
+        var tekSecimMi = sorgu.TekSecimMi;
+        var cozulmus = new IlOzetiSorgusu(il, seriler.Count == 0 ? null : Metinler.Kod(oyTuru), IlOzetiSorgusu.Kod(alan), azalan ? "azalan" : "artan",
+            tekSecimMi ? IlOzetiSorgusu.TekSecimKodu : null, tekSecimMi && tekSecimOzeti is not null ? tsYil.ToString() : null);
 
         IlGeneliOzeti? ilGeneli = null;
         if (buyuksehir.Count > 0)
@@ -213,7 +230,7 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         }
 
         return new IlOzeti(iller, il, seriler, oyTuru, Sirala(ozetler, alan, azalan),
-            TabanSatiri(toplam), SonSatir(toplam), alan, azalan, cozulmus, KapsamFarkli2009(toplam), Salt(pusulaDisi), ilGeneli);
+            TabanSatiri(toplam), SonSatir(toplam), alan, azalan, cozulmus, KapsamFarkli2009(toplam), Salt(pusulaDisi), ilGeneli, tekSecimOzeti);
     }
 
     /// <summary>İlçenin DSP'nin pusulada olmadığı yıllarını (herhangi bir birimde pusulada değil) listeye ekler.</summary>

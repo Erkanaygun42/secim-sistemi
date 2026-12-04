@@ -190,4 +190,82 @@ public static partial class RaporBelgeleri
         return new RaporBelgesi($"İl özeti · {il}", o.FiltreOzeti, kaynaklar, uretim, [tablo],
             [.. IlNotlari, .. o.KapsamNotu is { } n ? [n] : Array.Empty<string>(), $"Veri kaynağı: {Metinler.VeriKaynagi}."], $"il_{il}_{Metinler.Kod(o.OyTuru)}", o.KapsamUyarisi);
     }
+
+    // ---------------- İl özeti: tek seçim görünümü ----------------
+
+    public const string TekSecimAciklamasi =
+        "Seçilen seçimde ilçelerin tamamı; yıllar arası karşılaştırma yok. DSP'nin pusulada olmadığı ilçede oy boştur. " +
+        "Altta iki toplam: bütün ilçeler (DSP'nin pusulada olmadığı ilçelerin oyu da paydadadır) ve yalnızca DSP'nin girdiği ilçeler.";
+
+    public static readonly string[] TekSecimNotlari =
+    [
+        "Bu görünümde yıllar karşılaştırılmaz; erime, taban ve kayıp oy için \"Erime (dönem)\" görünümüne bakın.",
+        "Bütün ilçeler toplamında DSP oyu, DSP'nin pusulada olduğu ilçelerin oyudur; oran bütün ilçelerin toplam oyuna bölünür.",
+        "Dahil ilçe sayısı: o yıl o oy türünde verisi olan (ikinci satırda ayrıca DSP'nin pusulada olduğu) ilçe sayısı.",
+    ];
+
+    public static RaporBelgesi IlTekSecim(IlOzeti o, KaynakListesi kaynaklar, DateTime uretim)
+    {
+        var il = o.Il ?? throw new ArgumentException("İl yok.", nameof(o));
+        var ts = o.TekSecim ?? throw new ArgumentException("Tek seçim verisi yok.", nameof(o));
+        var yil = ts.Yil;
+        var kapsamNotu = $"Gri değerler (⚠): {ErimeHesabi.KapsamUyarisi}.";
+
+        // 1. Seçilen yıl: #, ilçe, toplam oy, DSP oyu, DSP %.
+        Sutun[] sutunlar =
+        [
+            new("#", HucreTuru.Kod), new(Soz.Ilce), new(Soz.ToplamOy, HucreTuru.Tamsayi), new(Soz.DspOyu, HucreTuru.Tamsayi),
+            new(Soz.DspOrani, HucreTuru.Oran),
+        ];
+        var hepsi = RaporSatiri.Hepsi(sutunlar.Length);
+        var satirlar = ts.Ilceler.Select((x, i) =>
+        {
+            var d = x.Deger(yil);
+            object?[] degerler = d is null
+                ? [i + 1, x.Ilce.Ad, TekSecimOzeti.VeriYok, null, null]
+                : [i + 1, x.Ilce.Ad + (d.KapsamFarkli ? " ⚠" : ""), d.ToplamOy, d.Pusulada ? d.DspOyu : TekSecimOzeti.PusuladaDegil, d.Oran];
+            return new RaporSatiri(degerler, Soluk: d?.KapsamFarkli == true ? hepsi : null);
+        }).ToList();
+        RaporSatiri Toplam(string ad, TekSecimToplami? t) => new(
+            t is null
+                ? [null, ad, null, "DSP hiçbir ilçede pusulada değildi", null]
+                : [null, ad + (t.KapsamFarkli ? " ⚠" : ""), t.ToplamOy, t.DspOyu is null ? TekSecimOzeti.PusuladaDegil : t.DspOyu, t.Oran],
+            SatirTuru.Toplam, Soluk: t?.KapsamFarkli == true ? hepsi : null);
+        var ig = ts.IlGeneli(yil);
+        var gi = ts.Girdigi(yil);
+        satirlar.Add(Toplam(ig is null ? ts.IlGeneliAdi : $"{ts.IlGeneliAdi} · {ig.IlceSayisi} ilçe", ig));
+        satirlar.Add(Toplam(TekSecimOzeti.GirdigiAdi(gi?.IlceSayisi ?? 0), gi));
+        var tablo1 = new TabloBolumu($"{il} · tek seçim · {yil} · {Metinler.Ad(o.OyTuru)}", $"Tek seçim {yil}", TekSecimAciklamasi,
+            sutunlar, satirlar, ts.KapsamFarkliVar(yil) ? [kapsamNotu] : []);
+
+        // 2. Yıllar yan yana: ilçe başına her yılın DSP oranı; toplam satırlarının altında dahil ilçe sayısı.
+        Sutun[] yanSutunlar = [new("#", HucreTuru.Kod), new(Soz.Ilce), .. ts.Yillar.Select(y => new Sutun($"{y} DSP %", HucreTuru.Oran))];
+        var yanSatirlar = ts.Ilceler.Select((x, i) =>
+        {
+            var soluk = new HashSet<int>();
+            var degerler = new List<object?> { i + 1, x.Ilce.Ad };
+            foreach (var (y, c) in ts.Yillar.Select((y, c) => (y, c + 2)))
+            {
+                var d = x.Deger(y);
+                if (d is null) { degerler.Add(TekSecimOzeti.VeriYok); soluk.Add(c); continue; }
+                degerler.Add(d.Oran);
+                if (d.KapsamFarkli) soluk.Add(c);
+            }
+            return new RaporSatiri(degerler, Soluk: soluk);
+        }).ToList();
+        foreach (var (ad, f) in new (string, Func<int, TekSecimToplami?>)[] { (ts.IlGeneliAdi, ts.IlGeneli), (TekSecimOzeti.GirdigiAdi(null), ts.Girdigi) })
+        {
+            var l = ts.Yillar.Select(f).ToList();
+            var soluk = l.Select((t, c) => (t, c + 2)).Where(x => x.t?.KapsamFarkli == true).Select(x => x.Item2).ToHashSet();
+            yanSatirlar.Add(new RaporSatiri([null, ad, .. l.Select(t => (object?)t?.Oran)], SatirTuru.Toplam, Soluk: soluk));
+            yanSatirlar.Add(new RaporSatiri([null, $"{ad} · dahil ilçe sayısı", .. l.Select(t => (object?)(t?.IlceSayisi ?? 0))], SatirTuru.Toplam));
+        }
+        var tablo2 = new TabloBolumu($"{il} · yıllar yan yana · {Metinler.Ad(o.OyTuru)} · DSP %", "Yıllar yan yana",
+            "Boş (—): DSP o seçimde pusulada değildi.", yanSutunlar, yanSatirlar, ts.KapsamFarkliVar() ? [kapsamNotu] : []);
+
+        var filtre = $"{il} · tek seçim · {yil} · {Metinler.Ad(o.OyTuru)} · {ts.Ilceler.Count} ilçe";
+        return new RaporBelgesi($"İl özeti · {il} · tek seçim", filtre, kaynaklar, uretim, [tablo1, tablo2],
+            [.. TekSecimNotlari, .. ts.KapsamFarkliVar() ? [kapsamNotu] : Array.Empty<string>(), $"Veri kaynağı: {Metinler.VeriKaynagi}."],
+            $"il_{il}_{Metinler.Kod(o.OyTuru)}_tek-secim_{yil}", o.KapsamUyarisi);
+    }
 }

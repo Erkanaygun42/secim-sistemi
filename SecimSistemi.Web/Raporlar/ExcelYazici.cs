@@ -119,8 +119,9 @@ public static class ExcelYazici
             r++;
         }
 
-        // Süzgeç yalnızca veri satırlarında; toplam satırı varsa süzgecin dışında kalır.
-        var sonVeri = bolum.Satirlar.Any(x => x.Tur == SatirTuru.Toplam) ? r - 2 : r - 1;
+        // Süzgeç yalnızca veri satırlarında; sondaki toplam satırları (birden çok olabilir) süzgecin dışında kalır.
+        var sondakiToplam = bolum.Satirlar.Where(x => x.Tur != SatirTuru.Grup).Reverse().TakeWhile(x => x.Tur == SatirTuru.Toplam).Count();
+        var sonVeri = r - 1 - (sondakiToplam > 0 ? sondakiToplam : bolum.Satirlar.Any(x => x.Tur == SatirTuru.Toplam) ? 1 : 0);
         if (sonVeri > baslikSatiri) s.Range(baslikSatiri, 1, sonVeri, bolum.Sutunlar.Count).SetAutoFilter();
         s.SheetView.FreezeRows(baslikSatiri);
 
