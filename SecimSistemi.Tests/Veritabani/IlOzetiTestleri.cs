@@ -21,11 +21,14 @@ public sealed class IlOzetiTestleri : VeritabaniTesti, IDisposable
 
     public void Dispose() => Directory.Delete(_klasor, recursive: true);
 
-    private async Task Yukle(string ad, params object?[][] satirlar)
+    private Task Yukle(string ad, params object?[][] satirlar) =>
+        YukleBaslikla(ad, ["Muhtarlık Id", "Muhtarlık Adı", "Sandık No", "AK PARTİ", "DSP"], satirlar);
+
+    private async Task YukleBaslikla(string ad, object?[] baslik, params object?[][] satirlar)
     {
         var yukleyici = new Yukleyici(Db, BaslikTanimlari.Yukle(), Path.Combine(_klasor, "arsiv"));
         var yol = Path.Combine(_klasor, "raw", ad);
-        object?[][] tablo = [["Muhtarlık Id", "Muhtarlık Adı", "Sandık No", "AK PARTİ", "DSP"], .. satirlar];
+        object?[][] tablo = [baslik, .. satirlar];
         using (var akis = YskDosyaOkuyucuTestleri.Dosya(tablo)) File.WriteAllBytes(yol, akis.ToArray());
         await yukleyici.YukleAsync(yol);
     }
@@ -98,6 +101,34 @@ public sealed class IlOzetiTestleri : VeritabaniTesti, IDisposable
         var hata = await Assert.ThrowsAsync<YuklemeHatasi>(() =>
             Yukle("2014_yerel_buyuksehir-baskani_gebze.xlsx", [996003, "GEBZE CEZAEVİ", 1001, 90, 10]));
         Assert.Contains("adından anlaşılamadı", hata.Message);
+    }
+
+    [Fact]
+    public async Task DspBirIlcedePusuladaDegilse_ToplamHesaplanmaz_AciklamaVeIlGeneliBuyuksehir()
+    {
+        // 2024 meclis: Derince'de DSP listesi var, Gebze'de yok (DSP sütunu yok). Büyükşehir başkanında ikisinde de var.
+        await Yukle("2024_yerel_belediye-meclisi_derince.xlsx", [995001, "A MAH.", 1001, 98, 2]);
+        await YukleBaslikla("2024_yerel_belediye-meclisi_gebze.xlsx", ["Muhtarlık Id", "Muhtarlık Adı", "Sandık No", "AK PARTİ"], [995101, "B MAH.", 1001, 100]);
+        await Yukle("2009_yerel_buyuksehir-baskani_derince.xlsx", [995001, "A MAH.", 1001, 95, 5]);
+        await Yukle("2009_yerel_buyuksehir-baskani_gebze.xlsx", [995101, "B MAH.", 1001, 95, 5]);
+        await Yukle("2024_yerel_buyuksehir-baskani_derince.xlsx", [995001, "A MAH.", 1001, 99, 1]);
+        await Yukle("2024_yerel_buyuksehir-baskani_gebze.xlsx", [995101, "B MAH.", 1001, 99, 1]);
+
+        var o = await IlOzetiHazirlayici.HazirlaAsync(Db, new IlOzetiSorgusu("KOCAELİ", "belediye-meclisi"));
+
+        Assert.Null(o.ToplamSon!.Oran);
+        Assert.Equal("DSP 1 ilçede pusulada değildi, il toplamı hesaplanmadı (2024: GEBZE)", o.ToplamSonAciklamasi);
+        // İl geneli: büyükşehir başkanı, 2 ilçe; 2009 10/200 = %5, 2024 2/200 = %1; beklenen 10, kayıp 8.
+        Assert.Equal((2, 2009, 5m, 2024, 1m, 8m),
+            (o.IlGeneli!.IlceSayisi, o.IlGeneli.Taban!.Yil, o.IlGeneli.Taban.Oran!.Value, o.IlGeneli.Son!.Yil, o.IlGeneli.Son.Oran!.Value, o.IlGeneli.Son.KayipOy!.Value));
+        Assert.StartsWith("İl geneli ölçüsü · büyükşehir başkanı (bütün ilçeleri kapsar, 2 ilçe) · 2024: DSP 2 oy (%1,00)", o.IlGeneliMetni);
+
+        var b = RaporBelgeleri.IlOzeti(o, KaynakListesi.Bos, new DateTime(2026, 12, 4));
+        var tablo = b.Bolumler[0];
+        var toplam = tablo.Satirlar[^1];
+        Assert.Equal("hesaplanmadı", toplam.Degerler[5]);  // DSP oyu
+        Assert.Contains(tablo.Notlar, n => n.Contains("DSP 1 ilçede pusulada değildi, il toplamı hesaplanmadı"));
+        Assert.StartsWith("İl geneli ölçüsü", tablo.Aciklama);
     }
 
     private static IlceOzeti Oz(string ad, decimal? oran, decimal? kayip) =>

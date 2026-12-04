@@ -202,3 +202,9 @@ td.donem-disi {
     display: block;
     font-size: 0.75rem;
 }
+
+/* İl toplamı hesaplanmadıysa açıklama (K47) */
+td.toplam-aciklama {
+    font-style: italic;
+    color: #5f5f5f;
+}

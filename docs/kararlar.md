@@ -504,3 +504,14 @@ Projede alınan kararlar ve gerekçeleri. Yeni karar en alta, ilgili bölüme ek
   Derince, İzmit ve Kandıra'da olduğu için Kocaeli meclis toplamı 2024'te boş.
 - **Ad okuma (yan değişiklik):** Kocaeli 2009 büyükşehir dosyalarındaki 8 köyün adı eksiz ("CUMAKÖY", "AVCIKÖY"); Importer
   "KÖY" ile biten adı da köy sayar (önce yalnızca " KÖY" ve " KÖYÜ"). Ekiz başka ad (örnek cezaevi) hâlâ yüklemeyi durdurur.
+
+### K47. İl toplamı pusula dışı ilçelerde hesaplanmaz; il geneli ölçüsü büyükşehir başkanı (2026-12-04)
+- **İl toplamı (kullanıcı):** DSP'nin bir yılda bazı ilçelerde pusulada olmadığı seride il toplamı o yıl hesaplanmaz (eski kural
+  aynen: oy 0 sayılmaz). Hücre boş bırakılmaz; yerine "DSP X ilçede pusulada değildi, il toplamı hesaplanmadı (yıl: ilçeler)"
+  yazılır. Sayfada toplam satırında birleşik hücre; PDF ve Excel'de hücrelerde "hesaplanmadı", açıklamanın tamamı tablonun
+  altındaki notta. Toplamın son seçimi hesaplandı ama tabanı hesaplanmadıysa açıklama taban için yazılır.
+  Kocaeli: 2024 belediye meclisinde 9 ilçede DSP listesi yok; belediye başkanında taban 2014'te Kandıra'da yok.
+- **İl geneli ölçüsü (kullanıcı):** il özetinin başında, seçilen oy türünden bağımsız olarak büyükşehir başkanı serisinin bütün
+  yüklü ilçelerdeki toplamı (taban 2009) gösterilir; PDF ve Excel'de tablonun açıklamasında. Büyükşehir başkanı seçimine ilçenin
+  tamamı katılır ve DSP her ilçede aynı adayla pusuladadır. İlde büyükşehir başkanı seçimi yoksa gösterilmez.
+- **Ertelendi:** "ortak ilçeler üzerinden toplam" (yalnızca DSP'nin iki seçimde de pusulada olduğu ilçeler) sunumdan sonraya.

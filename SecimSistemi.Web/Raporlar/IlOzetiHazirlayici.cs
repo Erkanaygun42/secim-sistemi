@@ -41,12 +41,55 @@ public sealed record IlceOzeti(IlceSecenegi Ilce, IlceErimeSatiri? Taban, IlceEr
     public decimal? Kayip => Son?.KayipOy;
 }
 
+/// <summary>
+/// İl geneli ölçüsü: büyükşehir başkanı serisinin bütün yüklü ilçelerdeki toplamı (taban 2009). Büyükşehir başkanı seçimine
+/// ilçelerin tamamı katılır ve DSP her ilçede aynı adayla pusuladadır; bu yüzden il düzeyinde karşılaştırılabilir (K47).
+/// </summary>
+/// <param name="PusulaDisiIlceler">Yıl → DSP'nin pusulada olmadığı ilçeler.</param>
+public sealed record IlGeneliOzeti(IlceErimeSatiri? Taban, IlceErimeSatiri? Son, int IlceSayisi,
+    IReadOnlyDictionary<int, IReadOnlyList<string>> PusulaDisiIlceler)
+{
+    public string? Aciklama(IlceErimeSatiri? satir) => IlOzeti.HesaplanmadiAciklamasi(satir, PusulaDisiIlceler);
+}
+
 /// <param name="Toplam">Yüklü ilçelerin toplamı (il geneli değil, tanımlı ilçe sayısı kadar).</param>
+/// <param name="PusulaDisiIlceler">Seçilen seride yıl → DSP'nin pusulada olmadığı ilçeler (toplam o yıl hesaplanmaz, K47).</param>
+/// <param name="IlGeneli">Büyükşehir başkanı serisinin il toplamı; ilde büyükşehir başkanı seçimi yoksa boş.</param>
 public sealed record IlOzeti(
     IReadOnlyList<string> Iller, string? Il, IReadOnlyList<OyTuru> Seriler, OyTuru OyTuru,
     IReadOnlyList<IlceOzeti> Ilceler, IlceErimeSatiri? ToplamTaban, IlceErimeSatiri? ToplamSon,
-    IlSiraAlani Alan, bool Azalan, IlOzetiSorgusu Sorgu, IlceErimeSatiri? ToplamKapsamFarkli2009 = null)
+    IlSiraAlani Alan, bool Azalan, IlOzetiSorgusu Sorgu, IlceErimeSatiri? ToplamKapsamFarkli2009 = null,
+    IReadOnlyDictionary<int, IReadOnlyList<string>>? PusulaDisiIlceler = null, IlGeneliOzeti? IlGeneli = null)
 {
+    /// <summary>
+    /// Toplam satırı DSP'nin bazı ilçelerde pusulada olmaması yüzünden hesaplanmadıysa açıklama (K47):
+    /// "DSP 9 ilçede pusulada değildi, il toplamı hesaplanmadı (2024: ...)". Hesaplandıysa ya da başka sebeple boşsa boş.
+    /// </summary>
+    public static string? HesaplanmadiAciklamasi(IlceErimeSatiri? satir, IReadOnlyDictionary<int, IReadOnlyList<string>>? pusulaDisi) =>
+        satir is { Oran: null } && pusulaDisi?.GetValueOrDefault(satir.Yil) is { Count: > 0 } l
+            ? $"DSP {l.Count} ilçede pusulada değildi, il toplamı hesaplanmadı ({satir.Yil}: {string.Join(", ", l.Order(Siralama.Turkce))})"
+            : null;
+
+    /// <summary>Toplamın son seçimi hesaplanmadıysa açıklaması.</summary>
+    public string? ToplamSonAciklamasi => HesaplanmadiAciklamasi(ToplamSon, PusulaDisiIlceler);
+
+    /// <summary>Toplamın tabanı hesaplanmadıysa açıklaması.</summary>
+    public string? ToplamTabanAciklamasi => HesaplanmadiAciklamasi(ToplamTaban, PusulaDisiIlceler);
+
+    /// <summary>İl geneli ölçüsünün tek cümlelik özeti; büyükşehir başkanı serisi yoksa boş.</summary>
+    public string? IlGeneliMetni
+    {
+        get
+        {
+            if (IlGeneli is not { Son: { } s } g) return null;
+            var bas = $"İl geneli ölçüsü · büyükşehir başkanı (bütün ilçeleri kapsar, {g.IlceSayisi} ilçe) · {s.Yil}: ";
+            if (g.Aciklama(s) is { } a) return bas + a + ".";
+            var taban = g.Aciklama(g.Taban) is { } ta ? $"taban: {ta}"
+                : $"{g.Taban?.Yil ?? ErimeHesabi.TabanYili}'da %{Metinler.Oran(g.Taban?.Oran)}, puan farkı {Metinler.Puan(s.PuanFarki)}, kayıp {Metinler.Oy(s.KayipOy)} oy";
+            return bas + $"DSP {Metinler.Oy(s.DspOyu)} oy (%{Metinler.Oran(s.Oran)}); {taban}.";
+        }
+    }
+
     /// <summary>Tabanı 2009 olmayan (2009 kapsamı farklı) satır var mı.</summary>
     public bool TabanFarkliVar => ToplamKapsamFarkli2009 is not null || Ilceler.Any(i => i.KapsamFarkli2009 is not null);
 
@@ -123,17 +166,31 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         var servis = new ErimeRaporuServisi(db);
         var ozetler = new List<IlceOzeti>();
         var hamlar = new List<IReadOnlyList<KarneDegeri>>();
+        var buyuksehir = new List<KarneDegeri>();
+        var pusulaDisi = new Dictionary<int, List<string>>();
+        var bsPusulaDisi = new Dictionary<int, List<string>>();
+        var bsIlceSayisi = 0;
         // Kapsam karşılaştırması (K46): belediye meclisi ve belediye başkanında büyükşehir başkanı satırları da okunur.
+        // Büyükşehir başkanı satırları il geneli ölçüsü için de okunur (K47).
         var karsilastirma = ErimeHesabi.KapsamKarsilastirmasi(oyTuru) ?? oyTuru;
         foreach (var ilce in ilceler)
         {
             var hepsi = await db.MahalleKarnesi.AsNoTracking()
-                .Where(k => k.IlceId == ilce.Id && k.SecimTuru == SecimTuru.Yerel && (k.OyTuru == oyTuru || k.OyTuru == karsilastirma))
+                .Where(k => k.IlceId == ilce.Id && k.SecimTuru == SecimTuru.Yerel
+                            && (k.OyTuru == oyTuru || k.OyTuru == karsilastirma || k.OyTuru == OyTuru.BuyuksehirBaskani))
                 .Select(k => new KarneDegeri(k.BirimKod, k.BirimAdi, k.Yil, k.OyTuru, k.ToplamOy, k.DspOyu, k.PusuladaMi))
                 .ToListAsync(ct);
+            var bs = hepsi.Where(k => k.OyTuru == OyTuru.BuyuksehirBaskani).ToList();
+            if (bs.Count > 0)
+            {
+                buyuksehir.AddRange(bs);
+                bsIlceSayisi++;
+                PusulaDisiEkle(bsPusulaDisi, bs, ilce.Ad);
+            }
             var degerler = hepsi.Where(k => k.OyTuru == oyTuru).ToList();
             if (degerler.Count == 0) continue;
-            hamlar.Add(hepsi);
+            hamlar.Add(hepsi.Where(k => k.OyTuru == oyTuru || k.OyTuru == karsilastirma).ToList());
+            PusulaDisiEkle(pusulaDisi, degerler, ilce.Ad);
             var satirlar = ErimeHesabi.IlceErimesi(degerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(hepsi, oyTuru));
             var sinir = await new SinirAnaliziServisi(db).HazirlaAsync(ilce.Id, KarneServisi.Esikler, ct: ct);
             var son = SonSatir(satirlar);
@@ -147,9 +204,30 @@ public sealed class IlOzetiHazirlayici(IDbContextFactory<SecimDbContext> fabrika
         var tumDegerler = hamlar.SelectMany(h => h).ToList();
         var toplam = ErimeHesabi.IlceErimesi(tumDegerler, oyTuru, ErimeRaporuServisi.KapsamFarkliYillar(tumDegerler, oyTuru));
         var cozulmus = new IlOzetiSorgusu(il, seriler.Count == 0 ? null : Metinler.Kod(oyTuru), IlOzetiSorgusu.Kod(alan), azalan ? "azalan" : "artan");
+
+        IlGeneliOzeti? ilGeneli = null;
+        if (buyuksehir.Count > 0)
+        {
+            var bsToplam = ErimeHesabi.IlceErimesi(buyuksehir, OyTuru.BuyuksehirBaskani);
+            ilGeneli = new IlGeneliOzeti(TabanSatiri(bsToplam), SonSatir(bsToplam), bsIlceSayisi, Salt(bsPusulaDisi));
+        }
+
         return new IlOzeti(iller, il, seriler, oyTuru, Sirala(ozetler, alan, azalan),
-            TabanSatiri(toplam), SonSatir(toplam), alan, azalan, cozulmus, KapsamFarkli2009(toplam));
+            TabanSatiri(toplam), SonSatir(toplam), alan, azalan, cozulmus, KapsamFarkli2009(toplam), Salt(pusulaDisi), ilGeneli);
     }
+
+    /// <summary>İlçenin DSP'nin pusulada olmadığı yıllarını (herhangi bir birimde pusulada değil) listeye ekler.</summary>
+    private static void PusulaDisiEkle(Dictionary<int, List<string>> liste, IEnumerable<KarneDegeri> degerler, string ilce)
+    {
+        foreach (var yil in degerler.Where(k => !k.PusuladaMi).Select(k => k.Yil).Distinct())
+        {
+            if (!liste.TryGetValue(yil, out var l)) liste[yil] = l = [];
+            l.Add(ilce);
+        }
+    }
+
+    private static IReadOnlyDictionary<int, IReadOnlyList<string>> Salt(Dictionary<int, List<string>> d) =>
+        d.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value);
 
     /// <summary>Tabanın satırı (2009; 2009'un kapsamı farklıysa kapsamı tam ilk seçim).</summary>
     public static IlceErimeSatiri? TabanSatiri(IReadOnlyList<IlceErimeSatiri> satirlar) =>

@@ -164,19 +164,29 @@ public static partial class RaporBelgeleri
             .. TabanEkleri(tf, x.Taban, x.KapsamFarkli2009), x.Puan, x.Korunma,
             x.Son?.BeklenenOy, x.Kayip, x.SupheliMahalle,
         ], x.SupheliMahalle > 0 ? SatirTuru.Uyari : SatirTuru.Normal, Soluk: soluk)).ToList();
+        // Toplam DSP'nin bazı ilçelerde pusulada olmaması yüzünden hesaplanmadıysa hücrelerde "hesaplanmadı" (K47);
+        // açıklamanın tamamı tablonun altındaki notta.
+        const string Yok = "hesaplanmadı";
+        bool sonYok = o.ToplamSonAciklamasi is not null, tabanYok = sonYok || o.ToplamTabanAciklamasi is not null;
+        object? S(object? deger, bool yok) => yok ? Yok : deger;
         satirlar.Add(new RaporSatiri(
         [
-            null, "Yüklü ilçelerin toplamı", o.Ilceler.Sum(x => x.MahalleSayisi), o.ToplamSon?.Yil, o.ToplamSon?.ToplamOy, o.ToplamSon?.DspOyu,
-            o.ToplamSon?.Oran, o.ToplamTaban?.Oran, .. TabanEkleri(tf, o.ToplamTaban, o.ToplamKapsamFarkli2009),
-            o.ToplamSon?.PuanFarki, o.ToplamSon?.KorunmaOrani, o.ToplamSon?.BeklenenOy,
-            o.ToplamSon?.KayipOy, o.Ilceler.Sum(x => x.SupheliMahalle),
+            null, "Yüklü ilçelerin toplamı", o.Ilceler.Sum(x => x.MahalleSayisi), o.ToplamSon?.Yil, o.ToplamSon?.ToplamOy, S(o.ToplamSon?.DspOyu, sonYok),
+            S(o.ToplamSon?.Oran, sonYok), S(o.ToplamTaban?.Oran, tabanYok), .. TabanEkleri(tf, o.ToplamTaban, o.ToplamKapsamFarkli2009),
+            S(o.ToplamSon?.PuanFarki, tabanYok), S(o.ToplamSon?.KorunmaOrani, tabanYok), S(o.ToplamSon?.BeklenenOy, tabanYok),
+            S(o.ToplamSon?.KayipOy, tabanYok), o.Ilceler.Sum(x => x.SupheliMahalle),
         ], SatirTuru.Toplam, Soluk: soluk));
+        string[] toplamNotlari =
+        [
+            .. o.ToplamSonAciklamasi is { } sa ? [$"Toplam satırı: {sa}."] : Array.Empty<string>(),
+            .. o.ToplamTabanAciklamasi is { } ta && o.ToplamSonAciklamasi is null ? [$"Toplam satırının tabanı: {ta}."] : Array.Empty<string>(),
+        ];
 
         var grafikler = new List<Grafik>();
         if (RaporGrafikleri.IlKayip(o) is { } kg) grafikler.Add(kg);
-        var tablo = new TabloBolumu($"{il} · {Metinler.Ad(o.OyTuru)} · ilçeler", "İlçeler",
-            "Satırdaki şüpheli mahalle sayısı sıfırdan büyükse satır sarıdır.", IlSutunlari(tf), satirlar,
-            o.KapsamNotu is { } kn ? [$"⚠ {kn}"] : [], grafikler);
+        var aciklama = (o.IlGeneliMetni is { } ig ? ig + " " : "") + "Satırdaki şüpheli mahalle sayısı sıfırdan büyükse satır sarıdır.";
+        var tablo = new TabloBolumu($"{il} · {Metinler.Ad(o.OyTuru)} · ilçeler", "İlçeler", aciklama, IlSutunlari(tf), satirlar,
+            [.. toplamNotlari, .. o.KapsamNotu is { } kn ? [$"⚠ {kn}"] : Array.Empty<string>()], grafikler);
         return new RaporBelgesi($"İl özeti · {il}", o.FiltreOzeti, kaynaklar, uretim, [tablo],
             [.. IlNotlari, .. o.KapsamNotu is { } n ? [n] : Array.Empty<string>(), $"Veri kaynağı: {Metinler.VeriKaynagi}."], $"il_{il}_{Metinler.Kod(o.OyTuru)}", o.KapsamUyarisi);
     }

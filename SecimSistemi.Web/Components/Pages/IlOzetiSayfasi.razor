@@ -36,6 +36,11 @@ else
         </div>
     </MudPaper>
 
+    @if (_sonuc.IlGeneliMetni is { } ilGeneli)
+    {
+        <MudAlert Severity="Severity.Info" Icon="@Icons.Material.Filled.Public" Class="mb-3"><b>@ilGeneli</b></MudAlert>
+    }
+
     @if (_sonuc.KapsamUyarisi is { } kapsam)
     {
         <MudAlert Severity="Severity.Warning" Class="mb-3">@kapsam</MudAlert>
@@ -44,9 +49,24 @@ else
     @if (_sonuc.ToplamSon is { } t)
     {
         <MudText Class="mb-3">
-            Yüklü ilçelerin toplamı · @t.Yil · @Metinler.Ad(_sonuc.OyTuru): DSP @Metinler.Oy(t.DspOyu) oy (%@Metinler.Oran(t.Oran));
-            @(_sonuc.ToplamTaban is { } tt && tt.Yil != ErimeHesabi.TabanYili ? $"{tt.Yil} tabanında" : $"{ErimeHesabi.TabanYili}'da") %@Metinler.Oran(_sonuc.ToplamTaban?.Oran), puan farkı @Metinler.Puan(t.PuanFarki),
-            kayıp @Metinler.Oy(t.KayipOy) oy.
+            Yüklü ilçelerin toplamı · @t.Yil · @Metinler.Ad(_sonuc.OyTuru):
+            @if (_sonuc.ToplamSonAciklamasi is { } sa)
+            {
+                @(sa + ".")
+            }
+            else
+            {
+                @($"DSP {Metinler.Oy(t.DspOyu)} oy (%{Metinler.Oran(t.Oran)}); ")
+                @if (_sonuc.ToplamTabanAciklamasi is { } ta)
+                {
+                    @($"taban: {ta}.")
+                }
+                else
+                {
+                    @(_sonuc.ToplamTaban is { } tt && tt.Yil != ErimeHesabi.TabanYili ? $"{tt.Yil} tabanında" : $"{ErimeHesabi.TabanYili}'da")
+                    @($" %{Metinler.Oran(_sonuc.ToplamTaban?.Oran)}, puan farkı {Metinler.Puan(t.PuanFarki)}, kayıp {Metinler.Oy(t.KayipOy)} oy.")
+                }
+            }
         </MudText>
     }
 
@@ -104,13 +124,27 @@ else
                     <td class="sayi"><b>@_sonuc.Ilceler.Sum(x => x.MahalleSayisi)</b></td>
                     <td class="sayi">@ts.Yil</td>
                     <td class="sayi"><b>@Metinler.Oy(ts.ToplamOy)</b></td>
-                    <td class="sayi"><b>@Metinler.Oy(ts.DspOyu)</b></td>
-                    <td class="sayi"><b>@Metinler.Oran(ts.Oran)</b></td>
-                    <td class="sayi">@TabanHucresi(_sonuc.ToplamTaban, _sonuc.ToplamKapsamFarkli2009, true)</td>
-                    <td class="sayi"><b>@Metinler.Puan(ts.PuanFarki)</b></td>
-                    <td class="sayi"><b>@Metinler.Katsayi(ts.KorunmaOrani)</b></td>
-                    <td class="sayi"><b>@Metinler.Oy(ts.BeklenenOy)</b></td>
-                    <td class="sayi"><b>@Metinler.Oy(ts.KayipOy)</b></td>
+                    @if (_sonuc.ToplamSonAciklamasi is { } sonAciklama)
+                    {
+                        <td colspan="7" class="toplam-aciklama">@sonAciklama</td>
+                    }
+                    else
+                    {
+                        <td class="sayi"><b>@Metinler.Oy(ts.DspOyu)</b></td>
+                        <td class="sayi"><b>@Metinler.Oran(ts.Oran)</b></td>
+                        @if (_sonuc.ToplamTabanAciklamasi is { } tabanAciklama)
+                        {
+                            <td colspan="5" class="toplam-aciklama">Taban: @tabanAciklama</td>
+                        }
+                        else
+                        {
+                            <td class="sayi">@TabanHucresi(_sonuc.ToplamTaban, _sonuc.ToplamKapsamFarkli2009, true)</td>
+                            <td class="sayi"><b>@Metinler.Puan(ts.PuanFarki)</b></td>
+                            <td class="sayi"><b>@Metinler.Katsayi(ts.KorunmaOrani)</b></td>
+                            <td class="sayi"><b>@Metinler.Oy(ts.BeklenenOy)</b></td>
+                            <td class="sayi"><b>@Metinler.Oy(ts.KayipOy)</b></td>
+                        }
+                    }
                     <td class="sayi"><b>@_sonuc.Ilceler.Sum(x => x.SupheliMahalle)</b></td>
                 </tr>
             </tfoot>

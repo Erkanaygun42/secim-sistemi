@@ -92,5 +92,7 @@ Referanslar: Data → Domain; Importer → Data; Web → Data; Tests → Domain,
   Resmî meclis sayıları ("Seçilen Belediye Meclisi Üyeleri Listesi") okuyucusu dosya gelince yazılacak.
 - Kocaeli (2026-12-04, `kocaeli` dalı, main'e birleştirilmedi): sunum Kocaeli üzerinden. 12 ilçe tanımlı ve yüklü
   (`data/raw/kocaeli`, 144 dosya). 2009 belediye seçimlerine köyler katılmadığı için belediye meclisi ve başkanında ilçe/il
-  erimesinin tabanı 2014, 2009 gri gösterilir (K46). Köy→mahalle eşlemesi sunumdan sonra.
+  erimesinin tabanı 2014, 2009 gri gösterilir (K46). İl toplamı DSP'nin pusulada olmadığı ilçe varsa hesaplanmaz, açıklama
+  yazılır; il özetinin başında il geneli ölçüsü büyükşehir başkanı (K47). Sunumdan sonra: köy→mahalle eşlemesi, ortak
+  ilçeler üzerinden toplam.
 - Erteleniyor: potansiyel skoru, sandık koordinatları, ikna/mobilizasyon etiketi (K37).
