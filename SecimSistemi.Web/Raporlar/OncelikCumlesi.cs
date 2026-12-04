@@ -13,6 +13,9 @@ public static class OncelikCumlesi
     public static string Yaz(OncelikSatiri s)
     {
         var g = s.Grup;
+        if (g.Grup == MahalleGrubu.AzOy)
+            return $"{g.BirimAdi}: az oy, DSP {Metinler.Bulunma(g.TabanYili)} {Metinler.Oy(g.TabanDspOyu)}, " +
+                   $"{(g.SonYil is { } sy ? Metinler.Bulunma(sy) : "son seçimde")} {Metinler.Oy(g.SonDspOyu)} oy aldı; güç ve eğilim güvenilir ölçülemez.";
         if (g.Grup is not { } grup || g.Egilim is not { } egilim || g.SonYil is not { } sonYil)
             return $"{g.BirimAdi}: grup hesaplanamadı ({g.Not ?? "veri yok"}).";
 

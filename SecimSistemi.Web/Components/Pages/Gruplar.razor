@@ -32,13 +32,14 @@ else
 
     <MudText Class="mb-3">
         Her mahalle kendi karşılaştırılabilir dönemine göre değerlendirilir: dönem başında ilçe oranının üstünde miydi
-        (<b>dönem başındaki güç</b>) ve dönem içinde ne oldu (<b>eğilim</b>).
+        (<b>dönem başındaki güç</b>) ve dönem içinde ne oldu (<b>eğilim</b>). DSP oyu dönem başında ve sonunda
+        oy eşiğinin (@gruplar.Esikler.EnAzOy.ToString("0.##", Metinler.Turkce) oy) altındaysa mahalle <b>Az oy</b> grubundadır; güçlü ya da zayıf sayılmaz.
     </MudText>
 
     <MudGrid Class="mb-2">
         @foreach (var g in Enum.GetValues<MahalleGrubu>())
         {
-            <MudItem xs="6" md="3">
+            <MudItem xs="6" sm="4" md="2">
                 <MudPaper Outlined="true" Class="pa-3">
                     <MudText Typo="Typo.subtitle2">@Metinler.Ad(g)</MudText>
                     <MudText Typo="Typo.h4">@gruplar.Sayi(g)</MudText>
@@ -88,6 +89,13 @@ else
             }
         </tbody>
     </MudSimpleTable>
+    @if (_sonuc.AzOyMahalleleri() is { Count: > 0 } azOy)
+    {
+        <MudText Typo="Typo.body2" Class="mb-4 mt-n2">
+            <span class="az-oy-isareti"></span><b>Az oy</b> · @azOy.Count mahalle · @Metinler.Oy(azOy.Sum(m => m.SonToplamOy ?? 0)) oy — karelere girmez
+            (@Metinler.AzOyTanimi.TrimEnd('.')). <span class="soluk-yazi">@string.Join(", ", azOy.Take(8).Select(m => m.BirimAdi.Replace(" MAH.", "")))@(azOy.Count > 8 ? $" ve {azOy.Count - 8} mahalle daha" : "")</span>
+        </MudText>
+    }
 
     <GrafikKutusu Grafik="RaporGrafikleri.GucEgilim(_sonuc)" />
 

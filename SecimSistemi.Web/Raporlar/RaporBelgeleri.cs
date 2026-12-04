@@ -35,6 +35,7 @@ public static partial class RaporBelgeleri
         "Gruplar her mahallenin kendi karşılaştırılabilir dönemine göredir (taban = dönemin ilk seçimi). Güçlü = taban oranı, ilçenin aynı yıldaki oranına eşit ya da üstünde.",
         "Değişim eşiği tek ayarda: appsettings.json → Gruplama (oy farkı ve oranın göreli değişimi; ikisi de aşılmazsa \"değişmedi\").",
         "2x2 tablo ve grafik bugünkü güce göredir, gruplar dönem başındaki güce göre; ikisi bilerek farklıdır.",
+        $"Az oy: {Metinler.AzOyTanimi} Bu mahalleler güçlü ya da zayıf sayılmaz, 2x2'nin karelerine girmez; grafikte gri işaretle gösterilir.",
     ];
 
     public static readonly string[] OncelikNotlari =

@@ -147,14 +147,15 @@ public class RaporBelgeleriTestleri
         Assert.Equal("mahalle_34-ESENYURT_119325", b.DosyaAdi);
     }
 
-    internal static ErimeSonucu OrnekErime()
+    /// <param name="dspOyu">Taban ve son DSP oyu. Grup testleri 10 verir: 10'un altında mahalle "Az oy" grubuna girer (K49).</param>
+    internal static ErimeSonucu OrnekErime(long dspOyu = 1)
     {
         BirimYilDurumu[] sabit = [D(2009, SinirDurumu.Sabit), D(2019, SinirDurumu.Sabit), D(2024, SinirDurumu.Sabit)];
         BirimYilDurumu[] yeni = [D(2009, SinirDurumu.SonradanKuruldu), D(2019, SinirDurumu.Yeni), D(2024, SinirDurumu.Sabit)];
         var sinir = new SinirAnaliziSonucu(SinirEsikleri.Varsayilan, [2009, 2019, 2024],
             [new BirimDonemi(1, "A", 2009, 2024, sabit), new BirimDonemi(2, "B", 2019, 2024, yeni)]);
         ErimeSatiri S(int kod, string ad, int taban, decimal kayip, Dictionary<int, decimal?> oranlar) =>
-            new(kod, ad, taban, 1m, 100, 1, 0.5m, 200, 1, -0.5m, 0.5m, 2m, kayip, kod == 1, null, oranlar);
+            new(kod, ad, taban, 1m, 100, dspOyu, 0.5m, 200, dspOyu, -0.5m, 0.5m, 2m, kayip, kod == 1, null, oranlar);
         var rapor = new ErimeRaporu(OyTuru.BelediyeMeclisi, 2009, 2024,
             [
                 S(1, "A", 2009, 1m, new() { [2009] = 1m, [2019] = 0.7m, [2024] = 0.5m }),

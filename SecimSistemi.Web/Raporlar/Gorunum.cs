@@ -55,7 +55,11 @@ public sealed partial record Gorunum
     /// </summary>
     public IReadOnlyList<string> SeriRenkleri => [AnaRenk, "#f47230", "#6a4ce2", "#f2a600"];
 
-    public string SeriRengi(int sira) => SeriRenkleri[Math.Clamp(sira, 0, SeriRenkleri.Count - 1)];
+    public string SeriRengi(int sira) => sira == GriSira ? Gri : SeriRenkleri[Math.Clamp(sira, 0, SeriRenkleri.Count - 1)];
+
+    /// <summary>Seri renklerinin dışında gri: ölçümü güvenilir olmayan noktalar (Az oy, K49). İşareti daire.</summary>
+    public const int GriSira = 100;
+    public const string Gri = "#9e9e9e";
 
     public static Gorunum Oku(IConfiguration ayarlar) =>
         new(ayarlar["Gorunum:AnaRenk"] ?? VarsayilanRenk, ayarlar["Gorunum:IkinciRenk"] ?? VarsayilanIkinciRenk);

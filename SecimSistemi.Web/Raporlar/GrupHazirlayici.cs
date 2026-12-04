@@ -17,6 +17,7 @@ public sealed record GrupSorgusu(string? Ilce, string? OyTuru, string? Grup = nu
         ["erozyon"] = MahalleGrubu.Erozyon,
         ["yukselen"] = MahalleGrubu.Yukselen,
         ["zayif"] = MahalleGrubu.Zayif,
+        ["az-oy"] = MahalleGrubu.AzOy,
     };
 
     public static string Kod(MahalleGrubu g) => GrupKodlari.First(x => x.Value == g).Key;
@@ -57,15 +58,21 @@ public sealed record GrupSonuclari(ErimeSonucu Erime, GrupSonucu? Gruplar, IRead
 {
     public IlceSecenegi? Ilce => Erime.Ilce;
 
-    /// <summary>2x2 tablo: güçlü/zayıf × yükselen/gerileyen. Bugünkü güç ya da puan farkı olmayan mahalle girmez.</summary>
+    /// <summary>
+    /// 2x2 tablo: güçlü/zayıf × yükselen/gerileyen. Bugünkü güç ya da puan farkı olmayan mahalle girmez; Az oy grubundakiler
+    /// de girmez (güçleri güvenilir ölçülemez, K49), ayrıca gösterilir (<see cref="AzOyMahalleleri"/>).
+    /// </summary>
     public IReadOnlyList<DortluKare> Kareler()
     {
-        var satirlar = (Gruplar?.Satirlar ?? []).Where(s => s.BugunkuGuc is not null && s.PuanFarki is not null).ToList();
+        var satirlar = (Gruplar?.Satirlar ?? []).Where(s => s.BugunkuGuc is not null && s.PuanFarki is not null && s.Grup != MahalleGrubu.AzOy).ToList();
         return [.. from guclu in new[] { true, false }
                    from yukseldi in new[] { true, false }
                    select new DortluKare(guclu, yukseldi,
                        satirlar.Where(s => s.BugunkuGuc >= 0 == guclu && s.PuanFarki >= 0 == yukseldi).ToList())];
     }
+
+    /// <summary>Az oy grubundaki mahalleler (2x2'nin dışında, ayrı satırda).</summary>
+    public IReadOnlyList<GrupSatiri> AzOyMahalleleri() => [.. (Gruplar?.Satirlar ?? []).Where(s => s.Grup == MahalleGrubu.AzOy)];
 
     /// <summary>Adresteki grup ve dönem süzgecinden geçen öncelik listeleri; boş kalan dönem listesi çıkarılır.</summary>
     public IReadOnlyList<OncelikListesi> SuzulmusOncelik() =>

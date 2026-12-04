@@ -86,6 +86,55 @@ public class GrupHesabiTestleri
         Assert.Equal(0, s.DegismeyenSayisi);
     }
 
+    /// <summary>Taban ve son DSP oyu verilen satır (Az oy kuralı için).</summary>
+    private static ErimeSatiri Oylu(int kod, int taban, long tabanToplam, long tabanDsp, long sonToplam, long sonDsp)
+    {
+        decimal tabanOrani = 100m * tabanDsp / tabanToplam, sonOrani = 100m * sonDsp / sonToplam;
+        var beklenen = tabanOrani / 100m * sonToplam;
+        return new(kod, $"M{kod}", taban, tabanOrani, tabanToplam, tabanDsp, sonOrani, sonToplam, sonDsp, sonOrani - tabanOrani,
+            tabanOrani > 0 ? sonOrani / tabanOrani : null, beklenen, beklenen - sonDsp, false, null);
+    }
+
+    [Fact]
+    public void DerinceTahtali_2014te2Oy_2024te0Oy_KaleDegilAzOy()
+    {
+        // Derince/Tahtalı (belediye meclisi, dönem 2014–2024): 2014'te 2 oy (%0,46), ilçe %0,18 → eski kuralla "güçlüydü";
+        // 2024'te 0 oy, kayıp 2 oy eşiğin (10) altında → "değişmedi" → Kale. Yeni kural: ikisi de 10'un altında → Az oy.
+        var tahtali = Oylu(130983, 2014, 435, 2, 450, 0);
+        var s = GrupHesabi.Hesapla(new ErimeRaporu(OyTuru.BelediyeMeclisi, 2009, 2024, [tahtali], [], []),
+            new Dictionary<int, decimal?> { [2014] = 0.18m, [2024] = 0.17m }, E);
+
+        var t = Assert.Single(s.Satirlar);
+        Assert.Equal(MahalleGrubu.AzOy, t.Grup);
+        Assert.Null(t.Gucluydu);    // güçlü ya da zayıf sayılmaz
+        Assert.Null(t.Egilim);      // eğilim ölçülmez
+        Assert.Null(t.Not);
+        Assert.Equal((2L, 0L), (t.TabanDspOyu!.Value, t.SonDspOyu!.Value));
+        Assert.Equal(0, s.Sayi(MahalleGrubu.Kale));
+        Assert.Equal(1, s.Sayi(MahalleGrubu.AzOy));
+        Assert.Equal(0, s.DegismeyenSayisi);
+    }
+
+    [Fact]
+    public void AzOy_IkiOyDaEsiginAltindaOlmali_EsikteOlanNormalGruplanir()
+    {
+        var s = Hesapla(
+            Oylu(1, 2009, 500, 10, 500, 0),    // taban tam eşikte (10): normal kural → güçlü, 10 oy ve %100 kayıp → Erozyon
+            Oylu(2, 2009, 2000, 9, 1000, 12),  // son 12 oy: normal kural → zayıf (0,45 < 1,0), +7,5 oy eşiğin altında → Zayıf
+            Oylu(3, 2009, 500, 9, 500, 9));    // ikisi de 9 → Az oy
+
+        Assert.Equal([MahalleGrubu.Erozyon, MahalleGrubu.Zayif, MahalleGrubu.AzOy], s.Satirlar.Select(x => x.Grup!.Value));
+    }
+
+    [Fact]
+    public void AzOy_EsikAyardanOkunur()
+    {
+        var s = GrupHesabi.Hesapla(new ErimeRaporu(OyTuru.BelediyeMeclisi, 2009, 2024, [Oylu(1, 2009, 500, 9, 500, 0)], [], []),
+            new Dictionary<int, decimal?> { [2009] = 1.0m, [2024] = 0.2m }, new GrupEsikleri(5m, 0.30m));
+
+        Assert.Equal(MahalleGrubu.Erozyon, s.Satirlar[0].Grup);   // eşik 5: 9 oy az oy değil
+    }
+
     [Theory]
     [InlineData(-1, 0.3)]
     [InlineData(10, 1)]

@@ -213,3 +213,14 @@ td.toplam-aciklama {
 td.kapsam-hucre {
     color: #8a8a8a;
 }
+
+/* Az oy grubu (K49): 2x2 grafiğindeki gri işaretin sayfadaki karşılığı. */
+.az-oy-isareti {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background-color: #9e9e9e;
+    margin-right: 6px;
+    vertical-align: middle;
+}

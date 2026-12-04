@@ -528,3 +528,17 @@ Projede alınan kararlar ve gerekçeleri. Yeni karar en alta, ilgili bölüme ek
   farklıysa (K46) gri ve ⚠, uyarı metni tablonun üstünde ve notlarda. Toplam satırlarının altında her yıl için dahil ilçe sayısı.
 - **Hesap:** ilçe değerleri erime görünümündeki ilçe satırlarıyla aynı toplamlardır (`ErimeHesabi.IlceErimesi`, değiştirilmedi).
   Excel ve PDF iki tabloyu da verir (`il_<il>_<oy-türü>_tek-secim_<yıl>`).
+
+### K49. Mahalle gruplarında "Az oy" grubu (2026-12-04, kocaeli dalı)
+- **Sorun:** gürültü eşiği (K34, `Gruplama:EnAzOy` = 10) yalnızca "değişti mi" sorusuna uygulanıyordu, "güçlü müydü" sorusuna
+  uygulanmıyordu. Örnek: Derince/Tahtalı (belediye meclisi, dönem 2014–2024) 2014'te 2 oyla (%0,46, ilçe %0,18) güçlü sayıldı,
+  2024'te 0 oy aldı; 2 oyluk kayıp eşiğin altında kaldığı için "değişmedi" → Kale oldu.
+- **Karar (kullanıcı):** taban DSP oyu ve son DSP oyu ikisi de `EnAzOy`'un altındaysa mahalle "Az oy" grubuna girer; güçlü ya da
+  zayıf sayılmaz, eğilimi ölçülmez. Açıklama: "DSP oyu dönem başında ve sonunda 10'un altında; güç ve eğilim güvenilir
+  ölçülemez." Biri eşikte ya da üstündeyse eski kural geçerli. DSP pusulada değilse ya da ilçe oranı yoksa grup yine boş.
+- **Görünüm:** gruplar sayfasında beşinci kart; 2x2 tablonun karelerine girmez, altında ayrı satırda; grafikte dönemden
+  bağımsız gri işaret ("Az oy" göstergesi); öncelik listesinde süzgeç (`grup=az-oy`) ve kendi cümlesi ("az oy, DSP 2014'te 2,
+  2024'te 0 oy aldı; ..."), sıralaması değişmedi (kayıp oy); Excel/PDF'te grup özeti, 2x2 tablosunda ayrı satır, notlarda tanım.
+- **Esenyurt'ta etkisi (Kale, Erozyon, Yükselen değişmedi):** belediye meclisi Zayıf 23 → 22, Az oy 1 (Akşemseddin);
+  belediye başkanı Zayıf 23 → 20, Az oy 3 (Orhan Gazi, Koza, Akşemseddin); büyükşehir başkanı Zayıf 16 → 13, Az oy 3
+  (Ardıçlı, Koza, Akşemseddin). "Değişmedi" sayısı 16/17/8 → 15/15/5.

@@ -107,8 +107,12 @@ public static class Metinler
         MahalleGrubu.Erozyon => "Erozyon",
         MahalleGrubu.Yukselen => "Yükselen",
         MahalleGrubu.Zayif => "Zayıf",
+        MahalleGrubu.AzOy => "Az oy",
         _ => g.ToString(),
     };
+
+    /// <summary>Az oy grubunun açıklaması (K49).</summary>
+    public const string AzOyTanimi = "DSP oyu dönem başında ve sonunda 10'un altında; güç ve eğilim güvenilir ölçülemez.";
 
     /// <summary>Grubun tek satırlık tanımı (sayfada ve dosyada).</summary>
     public static string Tanim(MahalleGrubu g) => g switch
@@ -117,6 +121,7 @@ public static class Metinler
         MahalleGrubu.Erozyon => "dönem başında güçlüydü, kaybetti",
         MahalleGrubu.Yukselen => "dönem başında zayıftı, kazandı",
         MahalleGrubu.Zayif => "dönem başında zayıftı, kazanamadı",
+        MahalleGrubu.AzOy => AzOyTanimi,
         _ => "",
     };
 

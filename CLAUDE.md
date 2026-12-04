@@ -94,6 +94,7 @@ Referanslar: Data → Domain; Importer → Data; Web → Data; Tests → Domain,
   (`data/raw/kocaeli`, 144 dosya). 2009 belediye seçimlerine köyler katılmadığı için belediye meclisi ve başkanında ilçe/il
   erimesinin tabanı 2014, 2009 gri gösterilir (K46). İl toplamı DSP'nin pusulada olmadığı ilçe varsa hesaplanmaz, açıklama
   yazılır; il özetinin başında il geneli ölçüsü büyükşehir başkanı (K47). İl özetinde "Tek seçim" görünümü: yıl ve oy
-  türü seçilir, iki toplam (bütün ilçeler, DSP'nin girdiği ilçeler) ve yıllar yan yana tablosu (K48). Sunumdan sonra: köy→mahalle eşlemesi, ortak
+  türü seçilir, iki toplam (bütün ilçeler, DSP'nin girdiği ilçeler) ve yıllar yan yana tablosu (K48). Mahalle gruplarında taban ve son DSP oyu
+  10'un altındaysa "Az oy" grubu (K49). Sunumdan sonra: köy→mahalle eşlemesi, ortak
   ilçeler üzerinden toplam.
 - Erteleniyor: potansiyel skoru, sandık koordinatları, ikna/mobilizasyon etiketi (K37).

@@ -28,6 +28,12 @@ public static partial class RaporBelgeleri
             k.Ad, k.Guclu ? "ilçenin üstünde" : "ilçenin altında", k.Yukseldi ? "korudu ya da yükseldi (puan farkı ≥ 0)" : "geriledi (puan farkı < 0)",
             k.Sayi, k.ToplamOy, string.Join(", ", k.Mahalleler.Select(m => m.BirimAdi)),
         ])).ToList();
+        if (s.AzOyMahalleleri() is { Count: > 0 } azOy)
+            kareler.Add(new RaporSatiri(
+            [
+                "Az oy (karelere girmez)", "güvenilir ölçülemez", "güvenilir ölçülemez", azOy.Count, azOy.Sum(m => m.SonToplamOy ?? 0),
+                string.Join(", ", azOy.Select(m => m.BirimAdi)),
+            ]));
         bolumler.Add(new TabloBolumu("Bugünkü güç × eğilim", "2x2",
             "Bugünkü güç: son oran ilçenin son oranının üstünde mi. Eğilim: dönem içi puan farkı. Gruplar ise dönem başındaki güce göredir.",
             kareSutunlari, kareler, [], RaporGrafikleri.GucEgilim(s) is { } dg ? [dg] : null));

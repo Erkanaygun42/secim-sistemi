@@ -14,6 +14,12 @@ public enum MahalleGrubu
 
     /// <summary>Zayıftı, kazanamadı (değişmedi ya da kaybetti).</summary>
     Zayif,
+
+    /// <summary>
+    /// DSP oyu dönem başında ve sonunda gürültü eşiğinin (<see cref="GrupEsikleri.EnAzOy"/>) altında; güç ve eğilim güvenilir
+    /// ölçülemez, güçlü ya da zayıf sayılmaz (K49).
+    /// </summary>
+    AzOy,
 }
 
 public enum Egilim { Kaybetti, Degismedi, Kazandi }
@@ -42,11 +48,13 @@ public sealed record GrupEsikleri(decimal EnAzOy, decimal EnAzGoreliDegisim)
 /// <param name="OyDegisimi">Gerçek oy − beklenen oy (= −kayıp oy); artı kazanç, eksi kayıp.</param>
 /// <param name="GoreliDegisim">Son oran ÷ taban oranı − 1 (−0,92 = oran %92 düştü); taban oranı 0 ise boş.</param>
 /// <param name="Grup">DSP taban ya da son seçimde pusulada değilse, ya da ilçe oranı yoksa boş (<see cref="Not"/>).</param>
+/// <param name="TabanDspOyu">Taban seçimindeki DSP oyu; pusulada değilse boş.</param>
+/// <param name="SonDspOyu">Son seçimdeki DSP oyu; pusulada değilse boş.</param>
 public sealed record GrupSatiri(
     int BirimKod, string BirimAdi, int TabanYili, int? SonYil,
     decimal? TabanOrani, decimal? SonOrani, decimal? IlceTabanOrani, decimal? IlceSonOrani,
     decimal? PuanFarki, decimal? OyDegisimi, decimal? GoreliDegisim, long? SonToplamOy,
-    bool? Gucluydu, Egilim? Egilim, MahalleGrubu? Grup, string? Not)
+    bool? Gucluydu, Egilim? Egilim, MahalleGrubu? Grup, string? Not, long? TabanDspOyu = null, long? SonDspOyu = null)
 {
     /// <summary>Dönem başındaki güç: taban oranı − ilçenin taban oranı (puan).</summary>
     public decimal? DonemBasindakiGuc => TabanOrani - IlceTabanOrani;
@@ -72,6 +80,9 @@ public sealed record GrupSonucu(OyTuru OyTuru, GrupEsikleri Esikler, IReadOnlyLi
 ///   <see cref="GrupEsikleri.EnAzGoreliDegisim"/> ise yönüne göre Kazandı/Kaybetti; değilse Değişmedi. Eşiğe eşit değer değişmiş sayılır.
 ///   Taban oranı 0 ise göreli değişim tanımsızdır; yalnızca oy eşiğine bakılır.</item>
 /// <item>Güçlüydü: Kaybetti → Erozyon, diğerleri → Kale. Zayıftı: Kazandı → Yükselen, diğerleri → Zayıf.</item>
+/// <item>Az oy (K49): taban DSP oyu ve son DSP oyu ikisi de <see cref="GrupEsikleri.EnAzOy"/>'un altındaysa mahalle güçlü ya da
+///   zayıf sayılmaz, eğilimi de ölçülmez (gürültü eşiği "güçlü müydü" sorusuna da uygulanır). Örnek: 2 oyla "güçlü" sayılıp
+///   0 oya düşen mahalle, 2 oyluk kayıp eşiğin altında kaldığı için Kale olmaz.</item>
 /// <item>DSP taban ya da son seçimde pusulada değilse (oran boş) ya da ilçe oranı yoksa grup boştur.</item>
 /// </list>
 /// </summary>
@@ -116,7 +127,11 @@ public static class GrupHesabi
         bool? gucluydu = null;
         Egilim? egilim = null;
         MahalleGrubu? grup = null;
-        if (not is null && s.TabanOrani is { } taban && oyDegisimi is { } od)
+        if (not is null && s.TabanDspOyu < e.EnAzOy && s.SonDspOyu < e.EnAzOy)
+        {
+            grup = MahalleGrubu.AzOy;
+        }
+        else if (not is null && s.TabanOrani is { } taban && oyDegisimi is { } od)
         {
             gucluydu = taban >= ilceTaban;
             egilim = EgilimBul(od, goreli, e);
@@ -124,6 +139,6 @@ public static class GrupHesabi
         }
 
         return new GrupSatiri(s.BirimKod, s.BirimAdi, s.TabanYili, sonYil, s.TabanOrani, s.SonOrani, ilceTaban, ilceSon,
-            s.PuanFarki, oyDegisimi, goreli, s.SonToplamOy, gucluydu, egilim, grup, not);
+            s.PuanFarki, oyDegisimi, goreli, s.SonToplamOy, gucluydu, egilim, grup, not, s.TabanDspOyu, s.SonDspOyu);
     }
 }

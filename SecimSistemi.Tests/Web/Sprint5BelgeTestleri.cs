@@ -35,7 +35,7 @@ public sealed class Sprint5BelgeTestleri : IAsyncDisposable
 
     private static GrupSonuclari Gruplar(GrupSorgusu? sorgu = null)
     {
-        var e = RaporBelgeleriTestleri.OrnekErime();
+        var e = RaporBelgeleriTestleri.OrnekErime(dspOyu: 10);
         var g = GrupHesabi.Hesapla(e.Rapor!, e.IlceErimesi[OyTuru.BelediyeMeclisi].ToDictionary(x => x.Yil, x => x.Oran), GrupEsikleri.Varsayilan);
         return new GrupSonuclari(e, g, OncelikHesabi.Hesapla(g, e.Sinir), sorgu ?? new GrupSorgusu("34-ESENYURT", "belediye-meclisi"));
     }

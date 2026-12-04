@@ -13,7 +13,7 @@ public class GrupVeMeclisSayfaTestleri
 {
     private static GrupSonuclari Sonuclar(GrupSorgusu sorgu)
     {
-        var e = RaporBelgeleriTestleri.OrnekErime();
+        var e = RaporBelgeleriTestleri.OrnekErime(dspOyu: 10);
         var g = GrupHesabi.Hesapla(e.Rapor!, e.IlceErimesi[OyTuru.BelediyeMeclisi].ToDictionary(x => x.Yil, x => x.Oran), GrupEsikleri.Varsayilan);
         return new GrupSonuclari(e, g, OncelikHesabi.Hesapla(g, e.Sinir), sorgu);
     }
@@ -197,5 +197,38 @@ public class GrupVeMeclisSayfaTestleri
         var t = MeclisUyeTanimlari.Yukle();
 
         Assert.Contains(t.Kayitlar, k => k.IlceKod == "34-ESENYURT" && k.Yil == 2024 && k.UyeSayisi == 45);
+    }
+
+    [Fact]
+    public void AzOy_KarelereGirmez_GrafikteGriSeri_OncelikCumlesi_Belgede()
+    {
+        // Örnek erimede DSP oyu 1: A Az oy (K49); B'nin grubu yok (ilçenin 2019 oranı yok).
+        var e = RaporBelgeleriTestleri.OrnekErime();
+        var g = GrupHesabi.Hesapla(e.Rapor!, e.IlceErimesi[OyTuru.BelediyeMeclisi].ToDictionary(x => x.Yil, x => x.Oran), GrupEsikleri.Varsayilan);
+        var s = new GrupSonuclari(e, g, OncelikHesabi.Hesapla(g, e.Sinir), new GrupSorgusu("34-ESENYURT", "belediye-meclisi", "az-oy"));
+
+        Assert.Equal(1, g.Sayi(MahalleGrubu.AzOy));
+        Assert.Null(g.Satirlar.Single(x => x.BirimAdi == "B").Grup);
+        Assert.Equal(["B"], s.Kareler().SelectMany(k => k.Mahalleler).Select(m => m.BirimAdi));   // A karelere girmez
+        Assert.Equal("A", Assert.Single(s.AzOyMahalleleri()).BirimAdi);
+
+        var grafik = RaporGrafikleri.GucEgilim(s)!;
+        Assert.Equal(("Az oy", Gorunum.GriSira), grafik.Seriler[^1]);                       // dönem serilerinden sonra
+        Assert.Equal(grafik.Seriler.Count - 1, grafik.Noktalar.Single(n => n.Etiket == "A").Seri);
+        Assert.Equal("#9e9e9e", Gorunum.Varsayilan.SeriRengi(Gorunum.GriSira));
+
+        Assert.Equal(MahalleGrubu.AzOy, s.Sorgu.GrupSecimi);
+        var oncelik = s.SuzulmusOncelik().SelectMany(l => l.Satirlar).ToList();
+        Assert.Equal("A: az oy, DSP 2009'da 1, 2024'te 1 oy aldı; güç ve eğilim güvenilir ölçülemez.",
+            OncelikCumlesi.Yaz(Assert.Single(oncelik)));
+
+        var b = RaporBelgeleri.Gruplar(s, KaynakListesi.Bos, RaporBelgeleriTestleri.Uretim);
+        var ozet = b.Bolumler[0].Satirlar.Single(x => (string)x.Degerler[0]! == "Az oy");
+        Assert.Equal((Metinler.AzOyTanimi, 1), ((string)ozet.Degerler[1]!, (int)ozet.Degerler[2]!));
+        Assert.Contains(b.Bolumler[1].Satirlar, x => (string)x.Degerler[0]! == "Az oy (karelere girmez)");
+        Assert.Equal("Az oy", b.Bolumler[2].Satirlar[0].Degerler[3]);
+        Assert.Contains(b.Notlar, n => n.StartsWith("Az oy: DSP oyu dönem başında ve sonunda 10'un altında"));
+        var o = RaporBelgeleri.Oncelik(s, KaynakListesi.Bos, RaporBelgeleriTestleri.Uretim);
+        Assert.All(o.Bolumler.SelectMany(x => x.Satirlar), x => Assert.Equal("Az oy", x.Degerler[3]));
     }
 }
